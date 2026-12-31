@@ -20,7 +20,7 @@ test("published JavaScript matches the source snapshot", async () => {
 });
 
 test("source and npm agree with the same local assets", async () => {
-  for (const asset of ["HamiSans.woff2", "cover.json", "gate-model.json",
+  for (const asset of ["OFL.txt", "HamiSans.woff2", "cover.json", "gate-model.json",
     "gate-rules.json", "packs.json", "hami.wasm"]) {
     await copyFile(new URL(asset, installed), new URL(asset, source));
   }
@@ -33,4 +33,13 @@ test("source and npm agree with the same local assets", async () => {
       assert.deepEqual(local.detect(text), published.detect(text));
     }
   }
+});
+
+test("the installed font carries its own license", async () => {
+  const { createHash } = await import("node:crypto");
+  const license = await readFile(new URL("OFL.txt", installed));
+  assert.equal(createHash("sha256").update(license).digest("hex"),
+    "df5143cdf3380169f2d03bf6d2cd243e85621fd097e608c3607cf7f9c9884ae6");
+  assert.deepEqual(await readFile(new URL("OFL.txt", source)), license);
+  await assert.rejects(readFile(new URL("../OFL.txt", source)), { code: "ENOENT" });
 });

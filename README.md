@@ -52,8 +52,8 @@ npm test
 npm run example
 ```
 
-[Source](src/) contains the Node.js modules shipped in the pinned package. Tests compare every JavaScript file byte for byte, copy runtime assets from the installed package into ignored paths, and compare both engines against the npm build. The examples use fictional data and make no provider requests.
+[Source](src/) contains the Node.js modules shipped in the pinned package. Tests compare every JavaScript file byte for byte, copy the font together with its license and other runtime assets into ignored paths, and compare both engines against the npm build. The examples use fictional data and make no provider requests.
 
 ## License
 
-Hami software is licensed under [Apache 2.0](LICENSE). This covers the Najd-authored SDK source in v1.0-1231. [Hami Sans](https://huggingface.co/najdresearch/hami-sans) remains under [SIL OFL 1.1](OFL.txt). See [NOTICE](NOTICE) for the scope of the grant and [attribution](NOTICE.md) for third-party components.
+Hami software is licensed under [Apache 2.0](LICENSE). This covers the Najd-authored SDK source in v1.0-1231. [Hami Sans](https://huggingface.co/najdresearch/hami-sans) remains under [SIL OFL 1.1](https://huggingface.co/najdresearch/hami-sans/blob/v1.0-1231/OFL.txt). See [NOTICE](NOTICE) for the scope of the grant and [attribution](NOTICE.md) for third-party components.

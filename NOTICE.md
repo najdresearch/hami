@@ -1,6 +1,6 @@
 # Rights and attribution
 
-- Hami Sans 0.295 is derived from Noto Sans Arabic, copyright 2022 The Noto Project Authors. The [SIL Open Font License 1.1](OFL.txt) accompanies the font. Its internal family remains Najd PII. The website uses the CSS family Hami Sans.
+- Hami Sans 0.295 is derived from Noto Sans Arabic, copyright 2022 The Noto Project Authors. The [SIL Open Font License 1.1](https://huggingface.co/najdresearch/hami-sans/blob/v1.0-1231/OFL.txt) accompanies the font. Its internal family remains Najd PII. The website uses the CSS family Hami Sans.
 
 Najd Research licenses Hami software under [Apache 2.0](LICENSE). See [NOTICE](NOTICE) for scope and exclusions. Third-party components retain their respective terms.
 
