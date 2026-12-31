@@ -1,13 +1,65 @@
-name: Publish Hami Node SDK
+name: Verify and publish Hami Node SDK
+
 on:
+  # Dispatch is always a read-only package check.
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [release/npm.json]
+
 permissions: {}
 concurrency:
   group: hami-npm-publication
   cancel-in-progress: false
+
 jobs:
-  test:
+  inspect:
     if: github.repository == 'najdresearch/hami' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B release/test_npm_release.py
+      - id: plan
+        name: Check archive identity, digest and npm version
+        run: python3 -B release/npm_release.py "$RUNNER_TEMP/sdk.tgz" --check-registry
+
+  verify-trust:
+    if: github.repository == 'najdresearch/hami' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      # No checkout, dependencies, package scripts, or npm credentials in this job.
+      - name: Exchange the GitHub identity for npm access and discard it
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          const endpoint = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          endpoint.searchParams.set("audience", "npm:registry.npmjs.org");
+          const request = async (url, method, bearer, provider) => {
+            if (!bearer) throw new Error("Missing " + provider + " credential");
+            const response = await fetch(url, {
+              method, redirect: "error", signal: AbortSignal.timeout(30000),
+              headers: {authorization: "Bearer " + bearer, accept: "application/json"}
+            });
+            if (!response.ok) throw new Error(provider + " refused the exchange (HTTP " + response.status + ")");
+            return response.json();
+          };
+          const identity = await request(endpoint, "GET", process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN, "GitHub");
+          const url = "https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/@najdresearch%2fhami";
+          const result = await request(url, "POST", identity.value, "npm");
+          if (typeof result.token !== "string" || !result.token.length) throw new Error("No npm token returned");
+          console.log("npm accepted the GitHub OIDC identity for @najdresearch/hami. No package writes requested.");
+          JS
+
+  test:
+    needs: inspect
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -21,21 +73,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      - name: Test the pinned npm archive in a fresh install
+      - name: Test the pinned SDK in a fresh installation without registry credentials
         run: |
           set -euo pipefail
           scratch=$(mktemp -d)
+          python3 -B release/npm_release.py "$scratch/sdk.tgz"
           cp test/public/{fixtures.json,node_sdk.mjs} "$scratch"
           cd "$scratch"
-          curl -fsSL --retry 3 'https://huggingface.co/najdresearch/hami/resolve/6c9d7a1c6b50e4e1a7425eae8c378637e5c3a154/distribution/najdresearch-hami-2027.1.1.tgz' -o sdk.tgz
-          echo 'd233324593e8ffa7fb6753cf01ff7eb62b0aa79bae58acc8760bc695636f3c40  sdk.tgz' | sha256sum -c -
           echo '{"private":true,"type":"module"}' > package.json
-          npm install --ignore-scripts --no-audit --no-fund ./sdk.tgz
+          npm install --userconfig=/dev/null --ignore-scripts --no-audit --no-fund ./sdk.tgz
           cp node_modules/@najdresearch/hami/test/model.test.js .
           node --test model.test.js
           node node_sdk.mjs
+
   publish:
-    needs: test
+    needs: [inspect, test]
+    if: >-
+      github.event_name == 'push' && github.repository == 'najdresearch/hami' &&
+      github.ref == 'refs/heads/main' && needs.inspect.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -47,13 +102,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Publish via npm trusted publishing
+      - name: Recheck the exact archive and registry immediately before release
+        id: final
+        run: python3 -B release/npm_release.py "$RUNNER_TEMP/sdk.tgz" --check-registry
+      - name: Publish the verified SDK with GitHub OIDC and provenance
+        if: steps.final.outputs.publish == 'true'
         run: |
           set -euo pipefail
-          curl -fsSL --retry 3 'https://huggingface.co/najdresearch/hami/resolve/6c9d7a1c6b50e4e1a7425eae8c378637e5c3a154/distribution/najdresearch-hami-2027.1.1.tgz' -o sdk.tgz
-          echo 'd233324593e8ffa7fb6753cf01ff7eb62b0aa79bae58acc8760bc695636f3c40  sdk.tgz' | sha256sum -c -
           npm --version
-          if ! npm publish ./sdk.tgz --access public --provenance --ignore-scripts --loglevel=verbose 2> "$RUNNER_TEMP/npm-publish.log"; then
-            grep -E '^npm (error code |verbose oidc Failed token exchange request with body message: |verbose oidc Failed to fetch id_token from GitHub: )' "$RUNNER_TEMP/npm-publish.log" | cut -c1-250 || true
-            exit 1
-          fi
+          npm publish "$RUNNER_TEMP/sdk.tgz" --access public --provenance --ignore-scripts --registry=https://registry.npmjs.org/
