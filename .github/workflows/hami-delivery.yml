@@ -3,22 +3,46 @@ on:
   workflow_dispatch:
 permissions: {}
 jobs:
-  publish:
+  build:
     if: github.repository == 'najdresearch/hami' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - name: Assemble and verify both detector paths
+        run: |
+          mkdir build
+          curl -fsSL 'https://files.pythonhosted.org/packages/62/1e/d4b3c967d642308a7bef30715737b64a0a1164a910ff301cf100f94ad299/najd_hami-1.0.post1231-py3-none-any.whl' -o build/najd_hami-1.0.post1231-py3-none-any.whl
+          python -m pip install wheel==0.48.0
+          python release/build.py build
+          python -m pip install build/dist/*.whl
+          python -m pip check
+          python -I release/smoke.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-wheel
+          path: build/dist/*.whl
+          if-no-files-found: error
+  publish:
+    needs: build
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
       id-token: write
     steps:
-      - name: Download and verify the tested Hami Sans wheel
-        env:
-          WHEEL: najd_hami-1.0.post1231-py3-none-any.whl
-          EXPECTED_SHA256: b3da89ebe064faebaf4408d0871e4c85bd43b7a1631d52553275f3ec34de21e0
-        run: |
-          mkdir dist
-          curl --fail --silent --show-error --location \
-            "https://github.com/najdresearch/hami/releases/download/v1.0-1231/$WHEEL" \
-            --output "dist/$WHEEL"
-          printf '%s  %s\n' "$EXPECTED_SHA256" "dist/$WHEEL" | sha256sum --check
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-wheel
+          path: dist
       - name: Publish to PyPI via OIDC
         uses: pypa/gh-action-pypi-publish@release/v1
