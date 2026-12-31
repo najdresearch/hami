@@ -1,0 +1,14 @@
+{
+  "id": "hami",
+  "title": "Hami",
+  "tag": "SDK",
+  "summary": "Detect personal details, replace them in a prompt and restore them in the reply.",
+  "link": "Hami website",
+  "local": "http://127.0.0.1:4386/hami/",
+  "url": "https://najdresearch.com/hami/",
+  "version": "0.33.0",
+  "localDownloads": [
+    "hami-0.33.0-py3-none-any.whl",
+    "najdresearch-hami-0.33.0.tgz"
+  ]
+}

@@ -1,0 +1,7 @@
+cff-version: 1.2.0
+message: "Please cite the SDK release used in your evaluation."
+title: "Hami"
+authors:
+  - name: "Najd Research"
+repository-code: "https://github.com/najdresearch/hami"
+version: "2026.12.31"

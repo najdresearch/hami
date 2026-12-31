@@ -6,3 +6,4 @@ src/*.wasm
 src/*.woff2
 
 src/OFL.txt
+/build/
