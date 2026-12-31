@@ -3,6 +3,8 @@ title: Python SDK
 group: SDKs
 slug: python
 ---
+For the [standalone Hugging Face model](/hami/model/), use the downloaded helper. Its `prepare()` method passes detections to the SDK for reversible aliases. The examples below use the SDK’s own detectors.
+
 Use Python 3.10 or later in an activated virtual environment.
 
 ## Install

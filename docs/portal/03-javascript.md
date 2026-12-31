@@ -3,6 +3,8 @@ title: JavaScript SDK
 group: SDKs
 slug: javascript
 ---
+The npm package uses its own detector. For the standalone research preview, see [Najd Hami PII in Python](/hami/model/) and its [measurements](/hami/performance/).
+
 Use Node.js 20.6 or later. Save examples in files ending in `.mjs`.
 
 ## Install

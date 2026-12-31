@@ -1,4 +1,6 @@
-# Hami Model
+# Hami SDK detectors
+
+For the standalone **[Najd Hami PII research preview](https://huggingface.co/najdresearch/hami-pii)**, see the [Python examples](README.md#najd-hami-pii) and [Model B benchmarks](https://huggingface.co/najdresearch/hami-pii/blob/f22ef3713e0c8805842553bd8e57af18a2ab9427/benchmarks.md). The scores and component licenses on this page describe the SDK and Gate builds.
 
 Find and replace private details in Arabic, English and mixed-language messages locally. Start with **Balanced**. Choose **Maximum Protection** when missing a detail costs more than masking ordinary text.
 
