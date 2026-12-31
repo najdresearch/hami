@@ -1,0 +1,11 @@
+{
+  "name": "hami-release-checks",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20.6" },
+  "dependencies": { "@najdresearch/hami": "2026.12.31" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "example": "node examples/round-trip.js"
+  }
+}

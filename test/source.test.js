@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import { copyFile, readFile, readdir } from "node:fs/promises";
+import test from "node:test";
+import { Hami as Published } from "@najdresearch/hami";
+
+const source = new URL("../src/", import.meta.url);
+const installed = new URL(".", import.meta.resolve("@najdresearch/hami"));
+
+test("published JavaScript matches the source snapshot", async () => {
+  const modules = async dir => (await readdir(dir)).filter(x => x.endsWith(".js")).sort();
+  const files = await modules(installed);
+  assert.deepEqual(await modules(source), files);
+  for (const file of files) {
+    assert.deepEqual(
+      await readFile(new URL(file, source)),
+      await readFile(new URL(file, installed)),
+      file
+    );
+  }
+});
+
+test("source and npm agree with the same local assets", async () => {
+  for (const asset of ["HamiSans.woff2", "cover.json", "gate-model.json",
+    "gate-rules.json", "packs.json", "hami.wasm"]) {
+    await copyFile(new URL(asset, installed), new URL(asset, source));
+  }
+  const { Hami } = await import("../src/index.js");
+  for (const options of [{}, { model: "hami" }]) {
+    const local = await Hami.load(options);
+    const published = await Published.load(options);
+    for (const text of ["Email ada@example.org", "راسلني على ali@example.org",
+      "My phone is +966501234567", "No address supplied."]) {
+      assert.deepEqual(local.detect(text), published.detect(text));
+    }
+  }
+});
