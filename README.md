@@ -75,3 +75,14 @@ npm run example
 ## License
 
 Hami software is licensed under [Apache 2.0](LICENSE). This covers the Najd-authored SDK source in v1.0-1231. [Hami Sans](https://huggingface.co/najdresearch/hami-sans) remains under [SIL OFL 1.1](https://huggingface.co/najdresearch/hami-sans/blob/v1.0-1231/OFL.txt). See [NOTICE](NOTICE) for the scope of the grant and [attribution](NOTICE.md) for third-party components.
+
+## Public release checks
+
+Publishing a GitHub release runs the [public install workflow](.github/workflows/public-installs.yml).
+Publish the matching PyPI version, npm tag and GHCR image before running the checks. If a registry
+is still processing the release, dispatch the workflow again with its tag.
+
+The workflow checks Arabic and English detection, spoofing, restoration and clean controls.
+Gate runs in an isolated container on Linux AMD64 and ARM64 and uses a local mock upstream for
+JSON and streaming responses. The test fixtures use invented names, documentation email
+domains and phone numbers reserved for fiction.

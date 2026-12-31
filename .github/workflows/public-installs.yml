@@ -1,0 +1,95 @@
+name: Verify public Hami installs
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Hami release tag
+        required: true
+        default: v1.0-1231
+        type: string
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      python: ${{ steps.version.outputs.python }}
+    steps:
+      - id: version
+        env:
+          HAMI_RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          python3 - <<'PY'
+          import datetime
+          import os
+          import re
+
+          tag = os.environ["HAMI_RELEASE_TAG"]
+          match = re.fullmatch(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-([0-9]{4})", tag)
+          if not match:
+              raise SystemExit("Expected a Hami release tag in vMAJOR.MINOR-MMDD format")
+          major, minor, date_code = match.groups()
+          datetime.datetime.strptime("2000" + date_code, "%Y%m%d")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"tag={tag}", file=output)
+              print(f"python={major}.{minor}.post{int(date_code)}", file=output)
+          PY
+  python:
+    needs: release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - env:
+          HAMI_PYTHON_VERSION: ${{ needs.release.outputs.python }}
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip --isolated install --no-cache-dir --index-url https://pypi.org/simple "najd-hami==$HAMI_PYTHON_VERSION"
+          .venv/bin/python -m pip check
+          .venv/bin/python -I test/public/python_sdk.py "$HAMI_PYTHON_VERSION"
+  npm:
+    needs: release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - env:
+          HAMI_RELEASE_TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          scratch=$(mktemp -d)
+          cp test/public/fixtures.json test/public/node_sdk.mjs "$scratch"
+          cd "$scratch"
+          npm install --cache "$scratch/cache" --userconfig /dev/null --registry=https://registry.npmjs.org --ignore-scripts --no-fund --no-audit "@najdresearch/hami@$HAMI_RELEASE_TAG"
+          node node_sdk.mjs
+  gate:
+    needs: release
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - env:
+          HAMI_RELEASE_TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          export DOCKER_CONFIG="$(mktemp -d)"
+          image="ghcr.io/najdresearch/hami-gate:$HAMI_RELEASE_TAG"
+          docker pull "$image"
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --volume "$PWD/test/public:/tests:ro" --entrypoint python "$image" -B /tests/gate.py

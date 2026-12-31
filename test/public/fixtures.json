@@ -1,0 +1,30 @@
+[
+  {
+    "id": "en",
+    "text": "My name is Zella Example. Email demo-en@example.org or call +1 202 555 0142.",
+    "expected": {
+      "EMAIL": "demo-en@example.org",
+      "PHONE": "+1 202 555 0142",
+      "PERSON": "Zella Example"
+    }
+  },
+  {
+    "id": "ar",
+    "text": "اسمي نوفا. راسلني على demo-ar@example.org أو اتصل على +1 202 555 0143.",
+    "expected": {
+      "EMAIL": "demo-ar@example.org",
+      "PHONE": "+1 202 555 0143",
+      "PERSON": "نوفا"
+    }
+  },
+  {
+    "id": "en-clean",
+    "text": "The public exhibition opens on Friday.",
+    "expected": {}
+  },
+  {
+    "id": "ar-clean",
+    "text": "يفتح المعرض أبوابه يوم الجمعة.",
+    "expected": {}
+  }
+]
