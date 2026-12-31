@@ -96,7 +96,12 @@ npm run example
 
 ## License
 
-The published npm manifest still says `UNLICENSED`. The [explicit source grant](NOTICE) covers the Najd-authored JavaScript in that release. Hami software is licensed under [Apache 2.0](LICENSE). This covers the Najd-authored SDK source and Hami Model weights. [Hami Sans](https://huggingface.co/najdresearch/hami-sans) remains under [SIL OFL 1.1](https://huggingface.co/najdresearch/hami-sans/blob/v1.0-1231/OFL.txt). See [NOTICE](NOTICE) for the scope of the grant and [attribution](NOTICE.md) for third-party components.
+| Component | License |
+| --- | --- |
+| Hami models, weights, SDKs, Gate, compiler and other Najd-authored Hami materials | [Apache 2.0](LICENSE) |
+| [Hami Sans](https://huggingface.co/najdresearch/hami-sans) · rule-based OpenType font | [SIL OFL 1.1](https://huggingface.co/najdresearch/hami-sans/blob/v1.0-1231/OFL.txt) |
+
+The [license notice](NOTICE) covers the Najd-authored code in npm 2026.12.31 despite the old manifest label. See [third-party attribution](NOTICE.md).
 
 ## Public release checks
 

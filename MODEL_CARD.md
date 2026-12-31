@@ -63,7 +63,7 @@ Check names, addresses, phone numbers, emails and other spans in context. Misses
 
 ## Distribution
 
-This card documents the [released SDK](https://github.com/najdresearch/hami). Apache 2.0 covers Najd-authored Hami software and model weights. The font and third-party materials retain their own terms. See [NOTICE](https://github.com/najdresearch/hami/blob/main/NOTICE).
+This card documents the [released SDK](https://github.com/najdresearch/hami). Apache 2.0 covers Najd-authored Hami software and model weights. Hami Sans encodes rules in OpenType tables and remains under SIL OFL 1.1. Third-party materials retain their own terms. See [NOTICE](https://github.com/najdresearch/hami/blob/main/NOTICE).
 
 ## Separate regression preview
 

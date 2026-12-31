@@ -75,3 +75,9 @@ Lean checks the stated properties of the formal specification. The C++
 comparison checks implementation agreement on the cases it exercises.
 Benchmarking measures detection quality, including leakage, overmasking and
 generalization. [Lean source and verification](https://github.com/najdresearch/hami/tree/main/lean)
+
+## Licensing
+
+[Hami models and their weights](https://huggingface.co/najdresearch/hami), the SDKs, Gate, the compiler and other Najd-authored Hami materials use [Apache 2.0](https://github.com/najdresearch/hami/blob/main/LICENSE).
+
+[Hami Sans](https://huggingface.co/najdresearch/hami-sans) encodes detection rules in OpenType tables. The compiled font uses **SIL Open Font License 1.1**. Keep the font license with the font.

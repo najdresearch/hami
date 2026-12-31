@@ -1,16 +1,16 @@
 Hami
 Copyright 2026 Najd Research
 
-Najd Research licenses its Hami software under Apache-2.0. This includes
-the SDKs, package generators, compiler, Chrome extension and Gate. This
-grant covers the Najd-authored JavaScript source shipped in npm version
-2026.12.31 (v1.0-1231), including copies bearing the older package label.
+Najd Research licenses Hami models, including their weights, and all
+other Najd-authored Hami materials under Apache-2.0, except Hami Sans.
+This includes the detector embedded in hami.wasm, SDKs, CLI, compiler,
+Chrome extension, Gate and documentation. It includes the Najd-authored
+code in npm version 2026.12.31 despite its older package label.
 
-Hami Sans is derived from Noto Sans Arabic, copyright 2022 The Noto
-Project Authors. The font remains under the SIL Open Font License 1.1
-as supplied with the font artifact. This source tree excludes the font.
+Hami Sans is a rule-based font. It encodes detection rules in OpenType
+tables. The font is derived from Noto Sans Arabic, copyright 2022
+The Noto Project Authors, and remains under SIL Open Font License 1.1.
+The font compiler itself is Apache-2.0.
 
-The Apache-2.0 grant includes the Najd-authored Hami Model weights
-distributed with the detector, including those embedded in hami.wasm.
-Third-party components and datasets retain their own terms. This grant
-does not cover artwork or trademarks. Retain the applicable notices.
+Third-party components and separately licensed datasets retain their
+own terms. Retain their notices.
