@@ -1,0 +1,59 @@
+name: Publish Hami Gate
+on:
+  workflow_dispatch:
+permissions: {}
+env:
+  IMAGE: ghcr.io/najdresearch/hami-gate
+  VERSION: v1.0-1231
+jobs:
+  platform:
+    if: github.repository == 'najdresearch/hami' && github.ref == 'refs/heads/main'
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      packages: write
+    steps:
+      - name: Verify release inputs
+        run: |
+          release="https://github.com/najdresearch/hami/releases/download/$VERSION"
+          context="hami-gate-sans-$VERSION.tar.gz"
+          wheel="najd_hami-1.0.post1231-py3-none-any.whl"
+          curl -fsSL "$release/$context" -o "$context"
+          echo "df68f1e34c92d73f1b89650e2cca9bf6a53fd82cd9e8ac5695215a324e09e316  $context" | sha256sum -c -
+          mkdir context
+          tar -xzf "$context" -C context
+          cd context
+          curl -fsSL "$release/$wheel" -o "$wheel"
+          echo "b3da89ebe064faebaf4408d0871e4c85bd43b7a1631d52553275f3ec34de21e0  $wheel" | sha256sum -c -
+      - name: Build and test
+        run: |
+          docker build --label "org.opencontainers.image.source=https://github.com/najdresearch/hami" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.description=Hami Gate with Hami Sans" \
+            -t "$IMAGE:$VERSION-${{ matrix.arch }}" context
+          docker run --rm -i --network none --read-only --cap-drop ALL --entrypoint python \
+            "$IMAGE:$VERSION-${{ matrix.arch }}" -B - < context/smoke.py
+      - name: Push tested platform image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$VERSION-${{ matrix.arch }}"
+  manifest:
+    needs: platform
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    steps:
+      - name: Publish and verify the multi-platform tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create -t "$IMAGE:$VERSION" \
+            "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+          docker buildx imagetools inspect "$IMAGE:$VERSION"
