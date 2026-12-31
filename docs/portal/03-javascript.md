@@ -7,10 +7,10 @@ Use Node.js 20.6 or later. Save examples in files ending in `.mjs`.
 
 ## Install
 
-Install the pinned Node SDK archive in your project. With SDK 2027.1.1, `await Hami.load()` selects Balanced. Choose `await Hami.load({mode:"maximum_protection"})` for broader detection or `await Hami.load({model:"sans"})` for the font. The model uses a local Pyodide runtime. Reuse the instance and call `close()` after use.
+Install the [Node SDK](https://www.npmjs.com/package/@najdresearch/hami) in your project. With SDK 2027.1.1, `await Hami.load()` selects Balanced. Choose `await Hami.load({mode:"maximum_protection"})` for broader detection or `await Hami.load({model:"sans"})` for the font. The model uses a local Pyodide runtime. Reuse the instance and call `close()` after use.
 
 ```bash
-npm install https://huggingface.co/najdresearch/hami/resolve/6c9d7a1c6b50e4e1a7425eae8c378637e5c3a154/distribution/najdresearch-hami-2027.1.1.tgz
+npm install @najdresearch/hami
 ```
 
 ## Mask a message

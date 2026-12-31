@@ -30,7 +30,7 @@ with maximum.prepare("Email ada@example.org", mode="spoof") as request:
 
 ## Node.js
 
-Use Node.js 20 or later. Install the [SDK archive](https://huggingface.co/najdresearch/hami/resolve/main/distribution/najdresearch-hami-2027.1.1.tgz) with `npm install ./najdresearch-hami-2027.1.1.tgz`.
+Use Node.js 20.6 or later. Run `npm install @najdresearch/hami@2027.1.1` or install the [SDK archive](https://huggingface.co/najdresearch/hami/resolve/main/distribution/najdresearch-hami-2027.1.1.tgz) with `npm install ./najdresearch-hami-2027.1.1.tgz`.
 
 ```js
 import { Hami } from "@najdresearch/hami";

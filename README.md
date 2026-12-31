@@ -8,10 +8,10 @@ Detect personal information in Arabic and English, replace it with aliases, and 
 
 ## Try it
 
-Use Node.js 20.6 or newer. Install the pinned SDK archive and save the example as `demo.mjs`.
+Use Node.js 20.6 or newer. Install the SDK from npm and save the example as `demo.mjs`.
 
 ```sh
-npm install https://huggingface.co/najdresearch/hami/resolve/6c9d7a1c6b50e4e1a7425eae8c378637e5c3a154/distribution/najdresearch-hami-2027.1.1.tgz
+npm install @najdresearch/hami
 ```
 
 ```js
