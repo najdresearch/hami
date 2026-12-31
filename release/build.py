@@ -1,59 +1,56 @@
-"""Assemble both SDKs from the verified public Python base and npm runtime."""
-import hashlib
-import json
-import shutil
-import subprocess
-import sys
+"""Stage the pinned, tested distributions and compare their model payloads.
+
+Run python release/build.py build from this repository. No package is executed.
+"""
+from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
+import sys
+from tarfile import open as open_tar
+from urllib.request import urlopen
+from zipfile import ZipFile
 
-root = Path(__file__).resolve().parents[1]
-out = Path(sys.argv[1]).resolve()
-base = out / "najd_hami-1.0.post1231-py3-none-any.whl"
-sdk = root / "node_modules/@najdresearch/hami"
-wasm = sdk / "hami.wasm"
-digest = hashlib.sha256(wasm.read_bytes()).hexdigest()
-if digest != "9de32a3f7235ca108ce4d5c857803af25dce12a6323e1887c29415e2b2cfa5b0":
-    raise ValueError("Unrecognized model")
-if hashlib.sha256(base.read_bytes()).hexdigest() != "b3da89ebe064faebaf4408d0871e4c85bd43b7a1631d52553275f3ec34de21e0":
-    raise ValueError("Unrecognized Python base")
+REVISION = "6c9d7a1c6b50e4e1a7425eae8c378637e5c3a154"
+BASE = f"https://huggingface.co/najdresearch/hami/resolve/{REVISION}/distribution/"
+WHEEL = "najd_hami-1.2.0-py3-none-any.whl"
+NODE = "najdresearch-hami-2027.1.1.tgz"
+GATE = "hami-gate-1.2.0.tar.gz"
+DIGESTS = {
+    WHEEL: "8f1af60b770a9d3228d609d29a47f93c7e1b8667b8b56d30a1a49f82c83c7867",
+    NODE: "d233324593e8ffa7fb6753cf01ff7eb62b0aa79bae58acc8760bc695636f3c40",
+    GATE: "1676e27a677079ed0c845852aee48201c04a6bed2ea79a9eafeb63c077c3a46c",
+}
 
-subprocess.run([sys.executable, "-m", "wheel", "unpack", str(base), "-d", str(out)],check=True)
-folder = out / "najd_hami-1.0.post1231"
-py = folder / "hami"
-info = folder / "najd_hami-1.1.0.dist-info"
-(folder / "najd_hami-1.0.post1231.dist-info").rename(info)
-readme = (root / "release/README.md").read_text()
-meta = (info/"METADATA").read_text().split("\n\n", 1)[0]
-meta = meta.replace("Version: 1.0.post1231","Version: 1.1.0").replace("with Hami Sans","with Hami Model and Hami Sans")
-(info/"METADATA").write_text(meta + "\nRequires-Dist: wasmtime>=51,<52\nProject-URL: Documentation, https://docs.najdresearch.com/hami/\nProject-URL: Source, https://github.com/najdresearch/hami\n\n" + readme)
-entry = (py/"__init__.py").read_text()
-old = '        if model != "sans":\n            raise ValueError("This distribution supports Hami Sans only")'
-if entry.count(old) != 1:
-    raise ValueError("Unexpected selector")
-(py/"__init__.py").write_text(entry.replace(old,'''        if model == "hami":
-            if direct or any(x is not None for x in (backend, profile, runtime)):
-                raise ValueError("The bundled model requires its built-in runtime")
-            model, backend = "large", "embedded"
-        elif model != "sans":
-            raise ValueError("Select hami or sans")'''))
-(py/"wasm_runtime.py").write_text((root/"release/wasm_runtime.py").read_text().replace("WASM_DIGEST",digest))
-shutil.copyfile(wasm,py/"hami.wasm")
-js = out / "npm"
-js.mkdir(exist_ok=True)
-pkg = json.loads((sdk/"package.json").read_text())
-for name in pkg["files"]:
-    shutil.copyfile(sdk/name,js/name)
-for name in ["LICENSE","NOTICE"]:
-    for location in [info/"licenses",js]:
-        shutil.copyfile(root/name,location/name)
-for location in [py,js]:
-    shutil.copyfile(root/"NOTICE.md",location/"NOTICE.md")
-if (py/"OFL.txt").read_bytes() != (js/"OFL.txt").read_bytes():
-    raise ValueError("Font notices differ")
-pkg.update(version="2026.13.0",license="Apache-2.0",repository={"type":"git","url":"git+https://github.com/najdresearch/hami.git"},homepage="https://docs.najdresearch.com/hami/")
-pkg["files"].extend(["LICENSE","NOTICE"])
-(js/"package.json").write_text(json.dumps(pkg,indent=2)+"\n")
-(js/"README.md").write_text(readme)
-dist=out/"dist"
-dist.mkdir(exist_ok=True)
-subprocess.run([sys.executable,"-m","wheel","pack",str(folder),"-d",str(dist)],check=True)
+
+def stage(root):
+    dist = root / "dist"
+    dist.mkdir(parents=True, exist_ok=True)
+    for name, expected in DIGESTS.items():
+        dest = dist / name
+        if dest.exists():
+            data = dest.read_bytes()
+        else:
+            with urlopen(BASE + name, timeout=120) as response:
+                data = response.read()
+        if sha256(data).hexdigest() != expected:
+            raise ValueError(f"Unexpected distribution digest for {name}")
+        if not dest.exists():
+            with dest.open("xb") as out:
+                out.write(data)
+    with ZipFile(dist / WHEEL) as wheel, open_tar(dist / NODE) as node:
+        for item in ["hami.wasm", "model/rc1.wasm", "model/network.wasm",
+                     "model/ar.bin", "model/multi.bin", "HamiSans.woff2", "OFL.txt"]:
+            if wheel.read("hami/" + item) != node.extractfile("package/" + item).read():
+                raise ValueError(f"SDKs disagree on {item}")
+        archive = node.extractfile("package/model/runtime.zip").read()
+        with ZipFile(BytesIO(archive)) as runtime:
+            for item in runtime.namelist():
+                if wheel.read("hami/" + item) != runtime.read(item):
+                    raise ValueError(f"SDKs disagree on {item}")
+        if wheel.read("hami/wasm_runtime.py") != Path(__file__).with_name("wasm_runtime.py").read_bytes():
+            raise ValueError("Python runtime source differs from release")
+    print("Verified release digests and matching SDK assets")
+
+
+if __name__ == "__main__":
+    stage(Path(sys.argv[1] if len(sys.argv) > 1 else "build"))

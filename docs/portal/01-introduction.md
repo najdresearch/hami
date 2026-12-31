@@ -5,7 +5,7 @@ slug: ""
 ---
 Protect personal details before sending a prompt to an AI assistant. Hami detects names and contact details in Arabic and English, replaces them locally and restores matching aliases in the reply.
 
-The quickstart demonstrates Hami Sans. To try Hami Model, see [Python](/hami/python/) or [Node.js](/hami/javascript/). Choose **Restore** to check the full round trip with a saved reply.
+The quickstart demonstrates Hami Model in Balanced mode. For mode selection, see [Python](/hami/python/) or [Node.js](/hami/javascript/). Choose **Restore** to check the full round trip with a saved reply.
 
 <!-- sdk-example -->
 

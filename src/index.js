@@ -1,4 +1,3 @@
-import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
@@ -10,23 +9,59 @@ import { large } from "./large.js";
 export const fontURL = new URL("./HamiSans.woff2", import.meta.url);
 export class Hami extends Engine {
   #batch;
+  #model;
+  #closed = false;
+
+  get mode() {
+    return this.#model?.mode;
+  }
+
+  close() {
+    if (this.#closed) return;
+    this.#closed = true;
+    this.resetSpoof();
+    this.#model?.close();
+    this.#model = undefined;
+  }
+
   detect(text) {
+    if (this.#closed) throw Error("Hami instance closed");
+    if (this.#model) return this.#model.detect(text);
     return this.#batch ? this.refine(text,this.#batch([text])[0]) : super.detect(text);
   }
   detectMany(texts) {
+    if (this.#closed) throw Error("Hami instance closed");
     return this.#batch ? this.#batch(texts).map((hits,i)=>this.refine(texts[i],hits)) : texts.map((t) => this.detect(t));
   }
   static async load(options = {}) {
+    if (options.model === undefined) options = { ...options, model: "hami" };
     if (options.model === "hami") {
       if (options.profile !== undefined) {
         const {profile, ...base} = options;
         const engine = await this.load(base);
-        const {withProfile} = await import("./profile.js");
-        engine.detect = await withProfile(this, profile, engine.detect.bind(engine));
+        try {
+          const {withProfile} = await import("./profile.js");
+          engine.detect = await withProfile(this, profile, engine.detect.bind(engine));
+          return engine;
+        } catch (error) {
+          engine.close();
+          throw error;
+        }
+      }
+      if (options.runtime === undefined) {
+        const { mode, backend, ...other } = options;
+        if (backend !== undefined && backend !== "wasm")
+          throw TypeError("The bundled Hami Model uses the wasm backend");
+        const { loadCombined, normalizeMode } = await import("./combined.js");
+        const selected = normalizeMode(mode);
+        const engine = await this.load({ ...other, model: "sans" });
+        engine.#model = await loadCombined(selected);
         return engine;
       }
-      options = {...options,model:"large",backend:options.backend ?? (options.runtime === undefined ? "wasm" : "embedded"),runtime:options.runtime ?? fileURLToPath(new URL("./hami.wasm", import.meta.url))};
+      options = { ...options, model: "large", backend: options.backend ?? "embedded" };
     }
+    if (options.mode !== undefined)
+      throw TypeError("Protection modes require the bundled Hami Model");
     if (options.backend !== undefined) {
       const {model,backend,runtime,profile}=options;
       if (model!=="large" || profile!==undefined || !["embedded","wasm"].includes(backend)
@@ -35,7 +70,7 @@ export class Hami extends Engine {
       const detect=backend==="wasm" ? await loadWasm(await readFile(runtime))
         : detector(createRequire(import.meta.url)(runtime));
       const instance=await this.load({...options,backend:undefined,runtime:undefined,model:"sans"});
-      instance.detect=detect;
+      instance.#model = { detect, close() {} };
       return instance;
     }
     let data = await readFile(fontURL);

@@ -23,7 +23,9 @@ test("Hami Model handles English, Arabic and a Saudi number", async () => {
   }
 });
 
-test("the default font detects an email", async () => {
+test("the default detector is Balanced", async () => {
   const engine = await Hami.load();
+  assert.equal(engine.mode, "balanced");
   assert.ok(engine.detect(cases[0][0]).length);
+  engine.close();
 });

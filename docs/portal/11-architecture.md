@@ -32,7 +32,7 @@ flowchart TD
 | **Hami Sans** | The lightweight, rule-only detector. It encodes Arabic and English rules as OpenType substitutions. A browser can cover matching text while it shapes the font. An SDK can also shape the font and map covered glyphs back to source text. |
 | **Hami Model** | The detector with learned inference. It shares the rule-based foundation with Sans and adds contextual scoring and native span processing. It runs as executable code, including WebAssembly in the JavaScript SDK's model backend. |
 | **Hami SDK** | The Python and JavaScript APIs. They return typed spans and can transform the text through masking, removal, redaction or spoofing. A session keeps the mapping for restoring matching placeholders or aliases. |
-| **Hami Gate** | An OpenAI-compatible HTTP proxy. It uses the SDK to spoof detected values before forwarding a request, then restores matching aliases in JSON or streamed replies. The public Docker image uses Hami Sans. |
+| **Hami Gate** | An OpenAI-compatible HTTP proxy. It uses the SDK to spoof detected values before forwarding a request, then restores matching aliases in JSON or streamed replies. The image loads Hami Model in Balanced mode by default. |
 | **Hami Extension** | A Chrome integration that applies the SDK to supported paste events, inserts the protected draft, and can highlight or copy restored values from supported replies. It uses Hami Sans and keeps mappings in browser memory. |
 | **Hami Packs** | Optional sets of additional SDK checks for specific kinds of content, such as credentials and regulated terms. |
 
@@ -42,6 +42,10 @@ returns glyphs through shaping. Hami Model returns typed spans through its
 runtime. Visual covering leaves the original characters accessible to
 copying and extraction. Use the SDK or Gate to transform the actual text
 before it crosses a boundary.
+
+## Model modes
+
+Both SDKs and Gate run the same routing and boundary rules. Balanced routes by script and merges evidence across mixed-language fields. Maximum Protection takes the union of the two underlying detectors. It can produce more false alarms. The English path includes two token classifiers executed with WebAssembly. Python uses Wasmtime, and the Node SDK uses a local Pyodide runtime for the shared rules.
 
 ## What happens to a prompt
 
@@ -81,6 +85,6 @@ generalization. [Lean source and verification](https://github.com/najdresearch/h
 
 ## Licensing
 
-[Hami models and their weights](https://huggingface.co/najdresearch/hami), the SDKs, Gate, the compiler and other Najd-authored Hami materials use [Apache 2.0](https://github.com/najdresearch/hami/blob/main/LICENSE).
+The SDKs, Gate, compiler and inference code use [Apache 2.0](https://github.com/najdresearch/hami/blob/main/LICENSE). The separate [multilingual weights](https://huggingface.co/najdresearch/hami/blob/main/NOTICE.md) use CC BY-SA 3.0.
 
 [Hami Sans](https://huggingface.co/najdresearch/hami-sans) encodes detection rules in OpenType tables. The compiled font uses **SIL Open Font License 1.1**. Keep the font license with the font.

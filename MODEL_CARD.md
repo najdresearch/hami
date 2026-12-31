@@ -1,90 +1,57 @@
----
-license: apache-2.0
-language:
-- ar
-- en
-tags:
-- pii
-- wasm
-- privacy
----
 # Hami Model
 
-Find personal details in Arabic and English on your own device.
+Find and replace private details in Arabic, English and mixed-language messages locally. Start with **Balanced**. Choose **Maximum Protection** when missing a detail costs more than masking ordinary text.
 
-## Detect without an SDK
+| Mode | Behavior | Sensitive messages fully covered | Clean messages left unchanged | Character F1 |
+| --- | --- | ---: | ---: | ---: |
+| Balanced | Routes by script and combines fields in mixed text | 11,442 / 12,900 (88.70%) | 1,552 / 1,886 (82.29%) | 88.70% |
+| Maximum Protection | Runs both detectors on the whole message and keeps their union | 11,549 / 12,900 (89.53%) | 1,482 / 1,886 (78.58%) | 88.47% |
 
-Download two files once. Node.js runs the model locally without npm or a server.
+These are internal **development** measurements on 14,786 message occurrences. A sensitive message passes only when every labeled non-space character is covered. A clean message fails when any non-space character is masked. Character F1 compares covered and labeled non-space characters regardless of label type. Related scenarios can repeat. Some datasets share sources with training. Counts use original annotations, exclude the alternative Sitr annotation pass, and do not establish performance on new populations.
 
-```sh
-curl -fsSLO https://huggingface.co/najdresearch/hami/resolve/main/hami.wasm
-curl -fsSLO https://huggingface.co/najdresearch/hami/resolve/main/detect.mjs
-node detect.mjs "Email ada@example.org"
-```
+Maximum Protection can mask harmless text. Its union uses raw detector outputs, so the mixed-language name expansion in Balanced can occasionally cover a span that Maximum Protection misses. Neither mode guarantees complete removal.
 
-Or import the same detector from a JavaScript module.
+## Python
 
-```js
-import { detect } from "./detect.mjs";
-console.log(detect("راسلني على ali@example.org"));
-```
-
-Each match contains the type, original text and UTF-16 offsets. The end is exclusive. Keep the results private.
-
-## Replace and restore with the SDK
-
-The SDK adds masking, synthetic aliases, and a local session that restores matching aliases in replies. Use `python -m pip install najd-hami` or `npm install @najdresearch/hami`.
-
-### Python
+Install the [bundled wheel](https://huggingface.co/najdresearch/hami/resolve/main/distribution/najd_hami-1.2.0-py3-none-any.whl) with `python -m pip install ./najd_hami-1.2.0-py3-none-any.whl` or use `python -m pip install najd-hami==1.2.0`.
 
 ```python
 from hami import Hami
 
-detector = Hami(model="hami")
-with detector.prepare("Email ada@example.org", mode="spoof") as session:
-    print(session.text)
-    print(session.restore(session.text))
+balanced = Hami()
+maximum = Hami(mode="maximum_protection")
+text = "تواصل مع حمد"
+print(balanced.detect(text))
+print(maximum.mask(text))
+with maximum.prepare("Email ada@example.org", mode="spoof") as request:
+    reply = request.text  # Replace with the actual provider response.
+    print(request.restore(reply))
 ```
 
-### JavaScript
+## Node.js
+
+Use Node.js 20 or later. Install the [SDK archive](https://huggingface.co/najdresearch/hami/resolve/main/distribution/najdresearch-hami-2027.1.1.tgz) with `npm install ./najdresearch-hami-2027.1.1.tgz`.
 
 ```js
 import { Hami } from "@najdresearch/hami";
-const detector = await Hami.load({ model: "hami" });
-const session = detector.prepare("راسلني على ali@example.org", "spoof");
-try {
-  console.log(session.text);
-  console.log(session.restore(session.text));
-} finally {
-  session.close();
-}
+const balanced = await Hami.load();
+const maximum = await Hami.load({ mode: "maximum_protection" });
+console.log(balanced.mask("Email ada@example.org"));
+console.log(maximum.mask("تواصل مع حمد"));
+balanced.close();
+maximum.close();
 ```
 
-The default loader selects [Hami Sans](https://huggingface.co/najdresearch/hami-sans). Its visual substitutions leave the underlying text intact. Select Hami Model explicitly in either SDK. The examples echo the transformed prompt to demonstrate restoration.
+## Gate
 
-## Evaluation
+[Hami Gate](https://github.com/najdresearch/hami) accepts OpenAI-compatible text requests. Configure the process with `HAMI_MODE=balanced` or `HAMI_MODE=maximum_protection`. Set the client base URL to `http://127.0.0.1:8769/v1` for a local Gate. The request's model field still selects the upstream LLM. The [Gate source archive](https://huggingface.co/najdresearch/hami/resolve/main/distribution/hami-gate-1.2.0.tar.gz) includes build instructions and offline tests. Place the Python wheel next to its Dockerfile.
 
-| Study | Fully covered sensitive messages | Clean messages left alone |
-| --- | ---: | ---: |
-| Published Node SDK · development | 36/36 | 18/18 |
-| Archived native detector · Arabic test slices | 355/384 | No controls |
-| Archived native detector · English test slices | 571/768 | No controls |
-| Archived native detector · Sitr Arabic enterprise controls | — | 123/216 |
+## Runtime and limits
 
-A success requires covering every labeled non-space character. In the [public development set](https://huggingface.co/datasets/najdresearch/pii), the model covered 588 labeled characters and two extra characters. The 54 cases share 18 families across languages and were available during development. [Run the comparison](https://github.com/najdresearch/evals/tree/f2278c4/examples/hami-pii).
+The SDKs include all model assets. The Arabic detector uses `hami.wasm`. The English detector combines `model/rc1.wasm` with two token classifiers. The classifiers use hashed text features, word shape and 64-token context blocks. `model/network.wasm` runs the two sets of flat float32 weights. The Python rules in `model/runtime.zip` route messages, refine boundaries and merge spans. Node.js uses a local Pyodide dependency. The standalone `detect.mjs` entry point invokes only the Arabic base detector. Use the SDKs for both modes.
 
-The separate [native panel](https://najdresearch.com/hami/#detector-comparison) measures a 3,670,480-byte artifact. The published Node release bundles a 3,378,801-byte hami.wasm file with SHA-256 `9de32a3f7235ca108ce4d5c857803af25dce12a6323e1887c29415e2b2cfa5b0`. Neither size measures total installation or resident memory. The native results do not establish WebAssembly parity.
-
-## Data and limitations
-
-[Training attribution](https://github.com/najdresearch/hami/blob/main/NOTICE.md) documents synthetic data, Nemotron-PII and Sitr Arabic PII for the compact classifier. Treat same-source evaluations cautiously. Independent human review of the development set is pending.
-
-Check names, addresses, phone numbers, emails and other spans in context. Misses can expose private data. False positives can change meaning. Never rely on aliases as encryption. Keep mappings private and review recipients after restoration. Detection scores do not measure reply correctness.
+Reuse a loaded instance. Both SDKs accept up to 1 MiB of UTF-8 per message. Python offsets count Unicode code points. JavaScript offsets are UTF-16 string indices. Detection can miss sensitive details or change meaning. Inspect outgoing text and restored replies. Spoofing is reversible substitution, provides no encryption, and depends on intact aliases. Keep each original, output span list and mapping private.
 
 ## Distribution
 
-This card documents the [released SDK](https://github.com/najdresearch/hami). Apache 2.0 covers Najd-authored Hami software and model weights. Hami Sans encodes rules in OpenType tables and remains under SIL OFL 1.1. Third-party materials retain their own terms. See [NOTICE](https://github.com/najdresearch/hami/blob/main/NOTICE).
-
-## Separate regression preview
-
-[Preview 1](https://github.com/najdresearch/evals/tree/a81dd57/examples/hami-pii/preview-1) failed its regression gate. On Bisher it missed at least one labeled character in 96 of 192 messages. Its WebAssembly fingerprint starts with `59f32d76`, distinct from the npm build above. Treat it as an experiment.
+The SDK, Gate and inference code are Apache-2.0. The multilingual weights `model/multi.bin` are separately licensed under CC BY-SA 3.0. Hami Sans is OFL-1.1 where bundled. See [attribution and terms](NOTICE.md) and [artifact digests](https://huggingface.co/najdresearch/hami/blob/main/SHA256SUMS).

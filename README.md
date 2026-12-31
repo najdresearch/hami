@@ -8,10 +8,10 @@ Detect personal information in Arabic and English, replace it with aliases, and 
 
 ## Try it
 
-Use Node.js 20.6 or newer. Install the release and save the example as `demo.mjs`.
+Use Node.js 20.6 or newer. Install the pinned SDK archive and save the example as `demo.mjs`.
 
 ```sh
-npm install @najdresearch/hami
+npm install https://huggingface.co/najdresearch/hami/resolve/6c9d7a1c6b50e4e1a7425eae8c378637e5c3a154/distribution/najdresearch-hami-2027.1.1.tgz
 ```
 
 ```js
@@ -38,7 +38,25 @@ Run `node demo.mjs`. The first line contains a generated email alias. The second
 | `engine.prepare(text, "spoof")` | A session with synthetic replacements in `session.text` |
 | `session.restore(reply)` | Restores matching references using that session |
 
-Select Hami Model with `{ model: "hami" }` for local WebAssembly inference. Calling `Hami.load()` without options selects the compatibility font engine.
+## Choose a mode
+
+| Choice | Python | Node.js | Gate |
+| --- | --- | --- | --- |
+| Balanced (default) | `Hami()` | `await Hami.load()` | `HAMI_MODE=balanced` |
+| Maximum Protection | `Hami(mode="maximum_protection")` | `await Hami.load({mode:"maximum_protection"})` | `HAMI_MODE=maximum_protection` |
+| Font only | `Hami(model="sans")` | `await Hami.load({model:"sans"})` | `HAMI_DETECTOR=sans` |
+
+Balanced routes Arabic and English by script and combines evidence inside mixed messages. Maximum Protection keeps both detectors’ raw results. It covers more private text overall and can mask more ordinary words. The modes can disagree on individual spans. See the [measurements and limitations](MODEL_CARD.md).
+
+Use Python SDK 1.2.0, Node SDK 2027.1.1 and Gate 1.2.0 for these options. In Node.js, the model loads a local Python runtime through Pyodide. Reuse a loaded instance and close it after use.
+
+## Gate
+
+```sh
+docker run --rm -p 127.0.0.1:8769:8769 ghcr.io/najdresearch/hami-gate:1.2.0 --upstream https://api.openai.com/v1
+```
+
+Set the client base URL to `http://127.0.0.1:8769/v1`. To enable Maximum Protection, include `-e HAMI_MODE=maximum_protection` before the image name. Gate spoofs outgoing text and restores matching aliases on JSON and streaming replies.
 
 ## Python
 
@@ -67,14 +85,9 @@ Local reply ← restore matching aliases ← assistant response
 
 The mapping stays in the session. For a worked example, [follow the contract email](https://najdresearch.com/hami/#chrome).
 
-## Results on the public development set
+## Evaluation
 
-| Detector | Fully covered | Clean controls left alone |
-| --- | ---: | ---: |
-| Hami Model | 36/36 | 18/18 |
-| Hami Sans | 17/36 | 12/18 |
-
-These 54 messages share 18 fictional scenarios. Use them to check an integration. The [larger study](https://najdresearch.com/hami/#results) measures a separate native artifact.
+See [Hami Model](MODEL_CARD.md) for development coverage, clean controls and character F1 for each mode.
 
 Contribute a minimal fictional counterexample using the detection issue template. Include expected spans and a clean control. Never post real private details.
 
@@ -92,16 +105,17 @@ npm test
 npm run example
 ```
 
-[Source](src/) contains the Node.js modules shipped in the pinned package. Tests compare every JavaScript file byte for byte, copy the font together with its license and other runtime assets into ignored paths, and compare both engines against the npm build. The examples use fictional data and make no provider requests.
+[Source](src/) contains the Node.js modules shipped in the pinned package. Tests compare every JavaScript file byte for byte, copy the font together with its license and other runtime assets into ignored paths, and compare both engines against the pinned Node SDK. The examples use fictional data and make no provider requests.
 
 ## License
 
 | Component | License |
 | --- | --- |
-| Hami models, weights, SDKs, Gate, compiler and other Najd-authored Hami materials | [Apache 2.0](LICENSE) |
+| SDKs, Gate, compiler, detector code and Arabic weights | [Apache 2.0](LICENSE) |
+| Multilingual classifier weights (`multi.bin`) | [CC BY-SA 3.0](CC-BY-SA-3.0.txt) |
 | [Hami Sans](https://huggingface.co/najdresearch/hami-sans) · rule-based OpenType font | [SIL OFL 1.1](https://huggingface.co/najdresearch/hami-sans/blob/v1.0-1231/OFL.txt) |
 
-The [license notice](NOTICE) covers the Najd-authored code in npm 2026.12.31 despite the old manifest label. See [third-party attribution](NOTICE.md).
+See the [license notice](NOTICE) and [source attribution](NOTICE.md). The SDK and container include the weights and the font with their respective terms.
 
 ## Public release checks
 

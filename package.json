@@ -3,8 +3,12 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "engines": { "node": ">=20.6" },
-  "dependencies": { "@najdresearch/hami": "2026.12.31" },
+  "engines": {
+    "node": ">=20.6"
+  },
+  "dependencies": {
+    "@najdresearch/hami": "https://huggingface.co/najdresearch/hami/resolve/6c9d7a1c6b50e4e1a7425eae8c378637e5c3a154/distribution/najdresearch-hami-2027.1.1.tgz"
+  },
   "scripts": {
     "test": "node --test test/*.test.js",
     "example": "node examples/round-trip.js"

@@ -7,7 +7,7 @@ Use Python 3.10 or later in an activated virtual environment.
 
 ## Install
 
-The [PyPI distribution](https://pypi.org/project/najd-hami/) installs as `najd-hami`. Use `Hami(model="hami")` for Hami Model or `Hami()` for Hami Sans. Import it as `hami`.
+The [PyPI distribution](https://pypi.org/project/najd-hami/) installs as `najd-hami`. With SDK 1.2.0, `Hami()` selects Balanced. Choose `Hami(mode="maximum_protection")` for broader detection or `Hami(model="sans")` for Hami Sans. Import it as `hami`.
 
 ```bash
 python -m pip install najd-hami

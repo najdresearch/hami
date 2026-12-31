@@ -7,17 +7,19 @@ Gate is a local proxy for OpenAI-compatible text requests. Use it when your appl
 
 ## Run with Docker
 
-The [Hami Gate image](https://github.com/orgs/najdresearch/packages/container/package/hami-gate) uses Hami Sans and supports Linux AMD64 and ARM64. Pull it from GitHub Container Registry.
+The [Hami Gate image](https://github.com/orgs/najdresearch/packages/container/package/hami-gate) uses Hami Model in Balanced mode and supports Linux AMD64 and ARM64. Pull it from GitHub Container Registry.
 
 ```bash
-docker pull ghcr.io/najdresearch/hami-gate:v1.0-1231
+docker pull ghcr.io/najdresearch/hami-gate:1.2.0
 ```
+
+For Maximum Protection add `-e HAMI_MODE=maximum_protection` before the image name. For font detection use `-e HAMI_DETECTOR=sans` and leave `HAMI_MODE` unset.
 
 Set `HAMI_UPSTREAM_URL` to your trusted OpenAI-compatible endpoint, including its `/v1` path. Use an address that the container can reach.
 
 ```bash
 docker run --rm -p 127.0.0.1:8769:8769 \
-  ghcr.io/najdresearch/hami-gate:v1.0-1231 \
+  ghcr.io/najdresearch/hami-gate:1.2.0 \
   --upstream "${HAMI_UPSTREAM_URL:?Set HAMI_UPSTREAM_URL first}"
 ```
 

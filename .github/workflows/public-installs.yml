@@ -7,7 +7,7 @@ on:
       tag:
         description: Hami release tag
         required: true
-        default: v1.0-1231
+        default: v1.2.0
         type: string
 permissions:
   contents: read
@@ -17,6 +17,7 @@ jobs:
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       python: ${{ steps.version.outputs.python }}
+      npm: ${{ steps.version.outputs.npm }}
     steps:
       - id: version
         env:
@@ -28,13 +29,17 @@ jobs:
           import re
 
           tag = os.environ["HAMI_RELEASE_TAG"]
+          if tag == "v1.2.0":
+              with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                  print("tag=1.2.0", "python=1.2.0", "npm=2027.1.1", sep="\n", file=output)
+              raise SystemExit(0)
           match = re.fullmatch(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-([0-9]{4})", tag)
           if not match:
               raise SystemExit("Expected a Hami release tag in vMAJOR.MINOR-MMDD format")
           major, minor, date_code = match.groups()
           datetime.datetime.strptime("2000" + date_code, "%Y%m%d")
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              print(f"tag={tag}", file=output)
+              print(f"tag={tag}", f"npm={tag}", sep="\n", file=output)
               print(f"python={major}.{minor}.post{int(date_code)}", file=output)
           PY
   python:
@@ -55,6 +60,9 @@ jobs:
           .venv/bin/python -m pip --isolated install --no-cache-dir --index-url https://pypi.org/simple "najd-hami==$HAMI_PYTHON_VERSION"
           .venv/bin/python -m pip check
           .venv/bin/python -I test/public/python_sdk.py "$HAMI_PYTHON_VERSION"
+          if [ "$HAMI_PYTHON_VERSION" = 1.2.0 ]; then
+            .venv/bin/python -I release/smoke.py
+          fi
   npm:
     needs: release
     runs-on: ubuntu-24.04
@@ -67,13 +75,17 @@ jobs:
         with:
           node-version: '24'
       - env:
-          HAMI_RELEASE_TAG: ${{ needs.release.outputs.tag }}
+          HAMI_RELEASE_TAG: ${{ needs.release.outputs.npm }}
         run: |
           scratch=$(mktemp -d)
           cp test/public/fixtures.json test/public/node_sdk.mjs "$scratch"
-          cd "$scratch"
+          cd "$scratch" || exit 1
           npm install --cache "$scratch/cache" --userconfig /dev/null --registry=https://registry.npmjs.org --ignore-scripts --no-fund --no-audit "@najdresearch/hami@$HAMI_RELEASE_TAG"
           node node_sdk.mjs
+          if [ "$HAMI_RELEASE_TAG" = 2027.1.1 ]; then
+            cp node_modules/@najdresearch/hami/test/model.test.js .
+            node --test model.test.js
+          fi
   gate:
     needs: release
     strategy:
@@ -88,8 +100,13 @@ jobs:
       - env:
           HAMI_RELEASE_TAG: ${{ needs.release.outputs.tag }}
         run: |
-          export DOCKER_CONFIG="$(mktemp -d)"
+          DOCKER_CONFIG="$(mktemp -d)"
+          export DOCKER_CONFIG
           image="ghcr.io/najdresearch/hami-gate:$HAMI_RELEASE_TAG"
           docker pull "$image"
-          docker run --rm --network none --read-only --cap-drop ALL \
-            --volume "$PWD/test/public:/tests:ro" --entrypoint python "$image" -B /tests/gate.py
+          modes=(balanced)
+          if [ "$HAMI_RELEASE_TAG" = 1.2.0 ]; then modes+=(maximum_protection); fi
+          for mode in "${modes[@]}"; do
+            docker run --rm --network none --read-only --cap-drop ALL -e "HAMI_MODE=$mode" \
+              --volume "$PWD/test/public:/tests:ro" --entrypoint python "$image" -B /tests/gate.py
+          done
