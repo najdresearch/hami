@@ -37,10 +37,7 @@ jobs:
           tar -xzf "$archive" -C context
           test -f context/Dockerfile
           test ! -e "context/$wheel"
-          printf 'najd-hami==%s --hash=sha256:%s\n' "$VERSION" "$WHEEL_SHA256" > wheel.txt
-          python3 -m pip --isolated download --index-url https://pypi.org/simple \
-            --only-binary=:all: --no-deps --no-cache-dir --require-hashes \
-            --dest context -r wheel.txt
+          curl -fsSL --retry 3 'https://files.pythonhosted.org/packages/f5/51/c8755537e324b50088fa36e19f2b2d4e3ba87bbccda270973d76292fe3a8/najd_hami-1.2.0-py3-none-any.whl' -o "context/$wheel"
           echo "$WHEEL_SHA256  context/$wheel" | sha256sum -c -
       - name: Build and test both detector modes offline
         shell: bash

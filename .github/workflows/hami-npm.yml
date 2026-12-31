@@ -53,4 +53,7 @@ jobs:
           curl -fsSL --retry 3 'https://huggingface.co/najdresearch/hami/resolve/6c9d7a1c6b50e4e1a7425eae8c378637e5c3a154/distribution/najdresearch-hami-2027.1.1.tgz' -o sdk.tgz
           echo 'd233324593e8ffa7fb6753cf01ff7eb62b0aa79bae58acc8760bc695636f3c40  sdk.tgz' | sha256sum -c -
           npm --version
-          npm publish ./sdk.tgz --access public --provenance --ignore-scripts --registry=https://registry.npmjs.org
+          if ! npm publish ./sdk.tgz --access public --provenance --ignore-scripts --loglevel=verbose 2> "$RUNNER_TEMP/npm-publish.log"; then
+            grep -E '^npm (error code |verbose oidc Failed token exchange request with body message: |verbose oidc Failed to fetch id_token from GitHub: )' "$RUNNER_TEMP/npm-publish.log" | cut -c1-250 || true
+            exit 1
+          fi
