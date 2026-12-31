@@ -9,17 +9,20 @@ browser extension use the SDK to protect text at the point where it is shared.
 
 ## How the components fit together
 
-```text
-Build time
-  Dictionaries and rules ──→ Hami Compile ──→ Hami Sans (OpenType font)
-                                   └──────→ Custom detector runtime*
-  Rules and trained weights ─→ Hami Core ─→ Hami Model (native / WebAssembly)
-
-Runtime
-  Hami Sans ──→ Browser font shaping ──→ Visual covering
-  Hami Sans or Hami Model ──→ Hami SDK ──→ App, Hami Gate or Hami Extension
-
-* Optional local build with staged compiler inputs.
+```mermaid
+%% Hami Compile builds the rule-based font. Hami Core combines rules and weights. The SDK uses either detector to protect text.
+flowchart TD
+    D[Dictionaries + rules] --> C[Hami Compile]
+    W[Rules + weights] --> K[Hami Core]
+    C --> S[Hami Sans]
+    K --> M[Hami Model]
+    S --> V[Visual masking]
+    S --> SDK[Hami SDK]
+    M --> SDK
+    M --> X[Direct detection]
+    SDK --> A[Your app]
+    SDK --> G[Hami Gate]
+    SDK --> B[Extension]
 ```
 
 | Component | Responsibility |

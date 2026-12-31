@@ -1,8 +1,8 @@
 # Hami
 
-Detect personal information in Arabic and English, replace it with aliases, and restore matching aliases in a reply. Detection runs locally in Node.js.
+Detect personal information in Arabic and English, replace it with aliases, and restore matching aliases in a reply. Detection runs locally in Python and Node.js.
 
-**v1.0-1231** · [npm package](https://www.npmjs.com/package/@najdresearch/hami) · [Example](examples/round-trip.js) · [Tests](test/)
+[npm package](https://www.npmjs.com/package/@najdresearch/hami) · [Example](examples/round-trip.js) · [Tests](test/)
 
 [Download Hami Model](https://huggingface.co/najdresearch/hami/tree/main) · [Model card](MODEL_CARD.md) · [Developer guides](https://docs.najdresearch.com/hami/) · [PII dataset](https://huggingface.co/datasets/najdresearch/pii) · [Run the evaluation](https://github.com/najdresearch/evals/tree/main/examples/hami-pii)
 
@@ -11,7 +11,7 @@ Detect personal information in Arabic and English, replace it with aliases, and 
 Use Node.js 20.6 or newer. Install the release and save the example as `demo.mjs`.
 
 ```sh
-npm install @najdresearch/hami@2026.12.31
+npm install @najdresearch/hami
 ```
 
 ```js
@@ -42,17 +42,17 @@ Select Hami Model with `{ model: "hami" }` for local WebAssembly inference. Call
 
 ## Python
 
-Install the Hami Sans SDK from PyPI. The distribution is `najd-hami` and the
+Install the Hami SDK from PyPI. The distribution is `najd-hami` and the
 Python import is `hami`.
 
 ```sh
-python -m pip install "najd-hami==1.0.post1231"
+python -m pip install najd-hami
 ```
 
 ```python
 from hami import Hami
 
-engine = Hami(contextual=True)
+engine = Hami(model="hami")
 draft = engine.prepare("Email ada@example.org", "spoof")
 print(draft.text)
 print(draft.restore(draft.text))

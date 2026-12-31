@@ -10,23 +10,43 @@ tags:
 ---
 # Hami Model
 
-A local hybrid detector for Arabic and English personal information. The Node.js SDK combines learned features and rules in a WebAssembly runtime. It returns text spans. The calling application chooses whether to mask or replace them.
+Find personal details in Arabic and English on your own device.
 
-## Run the model directly
+## Detect without an SDK
 
-[Download the detector](https://huggingface.co/najdresearch/hami/resolve/main/hami.wasm) and [Node.js loader](https://huggingface.co/najdresearch/hami/resolve/main/detect.mjs) into one directory. The WebAssembly file contains the detector and its trained weights. Node.js 20.6+ needs no package installation for this example.
+Download two files once. Node.js runs the model locally without npm or a server.
 
 ```sh
-curl -fLO https://huggingface.co/najdresearch/hami/resolve/main/hami.wasm
-curl -fLO https://huggingface.co/najdresearch/hami/resolve/main/detect.mjs
-node detect.mjs
+curl -fsSLO https://huggingface.co/najdresearch/hami/resolve/main/hami.wasm
+curl -fsSLO https://huggingface.co/najdresearch/hami/resolve/main/detect.mjs
+node detect.mjs "Email ada@example.org"
 ```
 
-The example uses fictional English and Arabic text. To process your own input, import `detect` from `./detect.mjs` and call `detect(text)`. Results include matched text and UTF-16 offsets with an exclusive end. Keep results local. This is a WebAssembly detector, not a Transformers checkpoint.
+Or import the same detector from a JavaScript module.
 
-## Use the SDK for replacement and restoration
+```js
+import { detect } from "./detect.mjs";
+console.log(detect("راسلني على ali@example.org"));
+```
 
-Install with `npm install @najdresearch/hami@2026.12.31` on Node.js 20.6 or later. Save as `demo.mjs` and run `node demo.mjs`.
+Each match contains the type, original text and UTF-16 offsets. The end is exclusive. Keep the results private.
+
+## Replace and restore with the SDK
+
+The SDK adds masking, synthetic aliases, and a local session that restores matching aliases in replies. Use `python -m pip install najd-hami` or `npm install @najdresearch/hami`.
+
+### Python
+
+```python
+from hami import Hami
+
+detector = Hami(model="hami")
+with detector.prepare("Email ada@example.org", mode="spoof") as session:
+    print(session.text)
+    print(session.restore(session.text))
+```
+
+### JavaScript
 
 ```js
 import { Hami } from "@najdresearch/hami";
@@ -40,7 +60,7 @@ try {
 }
 ```
 
-The default loader selects [Hami Sans](https://huggingface.co/najdresearch/hami-sans). Its visual substitutions leave the underlying text intact. The separately distributed Python package uses that font engine.
+The default loader selects [Hami Sans](https://huggingface.co/najdresearch/hami-sans). Its visual substitutions leave the underlying text intact. Select Hami Model explicitly in either SDK. The examples echo the transformed prompt to demonstrate restoration.
 
 ## Evaluation
 

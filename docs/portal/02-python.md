@@ -7,10 +7,10 @@ Use Python 3.10 or later in an activated virtual environment.
 
 ## Install
 
-The [PyPI distribution](https://pypi.org/project/najd-hami/) installs as `najd-hami`. This release uses Hami Sans. Import it as `hami`.
+The [PyPI distribution](https://pypi.org/project/najd-hami/) installs as `najd-hami`. Use `Hami(model="hami")` for Hami Model or `Hami()` for Hami Sans. Import it as `hami`.
 
 ```bash
-python -m pip install najd-hami==1.0.post1231
+python -m pip install najd-hami
 ```
 
 ## Mask a message
@@ -18,7 +18,7 @@ python -m pip install najd-hami==1.0.post1231
 ```python
 from hami import Hami
 
-pii = Hami()
+pii = Hami(model="hami")
 text = "تواصل مع خالد العتيبي عبر khalid@example.org"
 print(pii.mask(text))
 ```

@@ -10,7 +10,7 @@ Use Node.js 20.6 or later. Save examples in files ending in `.mjs`.
 Install the [npm release](https://www.npmjs.com/package/@najdresearch/hami) in your project. The default `Hami.load()` selects Hami Sans. To use the detector featured in the model comparison, pass `{ model: "hami" }`.
 
 ```bash
-npm install @najdresearch/hami@2026.12.31
+npm install @najdresearch/hami
 ```
 
 ## Mask a message

@@ -20,7 +20,8 @@ const bytes=readFileSync(new URL('./hami.wasm',import.meta.url));
 if(createHash('sha256').update(bytes).digest('hex')!=='${sha}') throw Error('Detector checksum mismatch');
 export const detect=await loadWasm(bytes);
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){
- for(const text of ['Email ada@example.org','راسلني على ali@example.org']) console.log(detect(text));
+ const text=process.argv.slice(2).join(' ') || 'Email ada@example.org';
+ console.log(JSON.stringify(detect(text), null, 2));
 }
 `);
 for(const name of ['LICENSE','NOTICE','NOTICE.md','MODEL_CARD.md']) copyFileSync(name,join(out,name==='MODEL_CARD.md'?'README.md':name));
