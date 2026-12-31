@@ -38,6 +38,24 @@ Run `node demo.mjs`. The first line contains a generated email alias. The second
 
 Select Hami Model with `{ model: "hami" }` for local WebAssembly inference. Calling `Hami.load()` without options selects the compatibility font engine.
 
+## Python
+
+Install the Hami Sans SDK from PyPI. The distribution is `najd-hami` and the
+Python import is `hami`.
+
+```sh
+python -m pip install "najd-hami==1.0.post1231"
+```
+
+```python
+from hami import Hami
+
+engine = Hami(contextual=True)
+draft = engine.prepare("Email ada@example.org", "spoof")
+print(draft.text)
+print(draft.restore(draft.text))
+```
+
 ## Privacy limits
 
 Detection can miss sensitive text and can replace harmless text. Review the outgoing text before sharing it. Keep the original, detections and session private. Send only the reviewed text. Aliases are reversible substitutions and provide no encryption. Edited aliases may fail to restore. Check recipients and values before taking action. Visual masking with a font leaves the underlying characters available to copy.

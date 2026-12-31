@@ -1,0 +1,24 @@
+name: Publish Hami Python SDK
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  publish:
+    if: github.repository == 'najdresearch/hami' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - name: Download and verify the tested Hami Sans wheel
+        env:
+          WHEEL: najd_hami-1.0.post1231-py3-none-any.whl
+          EXPECTED_SHA256: b3da89ebe064faebaf4408d0871e4c85bd43b7a1631d52553275f3ec34de21e0
+        run: |
+          mkdir dist
+          curl --fail --silent --show-error --location \
+            "https://github.com/najdresearch/hami/releases/download/v1.0-1231/$WHEEL" \
+            --output "dist/$WHEEL"
+          printf '%s  %s\n' "$EXPECTED_SHA256" "dist/$WHEEL" | sha256sum --check
+      - name: Publish to PyPI via OIDC
+        uses: pypa/gh-action-pypi-publish@release/v1
