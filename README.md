@@ -54,6 +54,6 @@ npm run example
 
 [Source](src/) contains the Node.js modules shipped in the pinned package. Tests compare every JavaScript file byte for byte, copy runtime assets from the installed package into ignored paths, and compare both engines against the npm build. The examples use fictional data and make no provider requests.
 
-## Terms
+## License
 
-The SDK is proprietary and distributed as UNLICENSED. This repository grants no additional license. Third-party components retain their terms. See the [distribution notice](NOTICE.md) and [font license](OFL.txt).
+Hami software is licensed under [Apache 2.0](LICENSE). This covers the Najd-authored SDK source in v1.0-1231. [Hami Sans](https://huggingface.co/najdresearch/hami-sans) remains under [SIL OFL 1.1](OFL.txt). See [NOTICE](NOTICE) for the scope of the grant and [attribution](NOTICE.md) for third-party components.

@@ -1,0 +1,14 @@
+Hami
+Copyright 2026 Najd Research
+
+Najd Research licenses its Hami software under Apache-2.0. This includes
+the SDKs, package generators, compiler, Chrome extension and Gate. This
+grant covers the Najd-authored JavaScript source shipped in npm version
+2026.12.31 (v1.0-1231), including copies bearing the older package label.
+
+Hami Sans is derived from Noto Sans Arabic, copyright 2022 The Noto
+Project Authors. The font remains under the SIL Open Font License 1.1
+(OFL.txt). Compiling a font does not change its underlying license.
+
+The software license does not relicense model weights, third-party
+components, datasets, artwork or trademarks. Retain their notices.
