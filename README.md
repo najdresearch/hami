@@ -4,7 +4,7 @@ Detect personal information in Arabic and English, replace it with aliases, and 
 
 **v1.0-1231** · [npm package](https://www.npmjs.com/package/@najdresearch/hami) · [Example](examples/round-trip.js) · [Tests](test/)
 
-[Model card](MODEL_CARD.md) · [Developer guides](https://docs.najdresearch.com/hami/) · [PII dataset](https://huggingface.co/datasets/najdresearch/pii) · [Run the evaluation](https://github.com/najdresearch/evals/tree/main/examples/hami-pii)
+[Download Hami Model](https://huggingface.co/najdresearch/hami/tree/main) · [Model card](MODEL_CARD.md) · [Developer guides](https://docs.najdresearch.com/hami/) · [PII dataset](https://huggingface.co/datasets/najdresearch/pii) · [Run the evaluation](https://github.com/najdresearch/evals/tree/main/examples/hami-pii)
 
 ## Try it
 
@@ -96,7 +96,7 @@ npm run example
 
 ## License
 
-The published npm manifest still says `UNLICENSED`. The [explicit source grant](NOTICE) covers the Najd-authored JavaScript in that release. Hami software is licensed under [Apache 2.0](LICENSE). This covers the Najd-authored SDK source in v1.0-1231. [Hami Sans](https://huggingface.co/najdresearch/hami-sans) remains under [SIL OFL 1.1](https://huggingface.co/najdresearch/hami-sans/blob/v1.0-1231/OFL.txt). See [NOTICE](NOTICE) for the scope of the grant and [attribution](NOTICE.md) for third-party components.
+The published npm manifest still says `UNLICENSED`. The [explicit source grant](NOTICE) covers the Najd-authored JavaScript in that release. Hami software is licensed under [Apache 2.0](LICENSE). This covers the Najd-authored SDK source and Hami Model weights. [Hami Sans](https://huggingface.co/najdresearch/hami-sans) remains under [SIL OFL 1.1](https://huggingface.co/najdresearch/hami-sans/blob/v1.0-1231/OFL.txt). See [NOTICE](NOTICE) for the scope of the grant and [attribution](NOTICE.md) for third-party components.
 
 ## Public release checks
 

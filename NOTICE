@@ -10,5 +10,7 @@ Hami Sans is derived from Noto Sans Arabic, copyright 2022 The Noto
 Project Authors. The font remains under the SIL Open Font License 1.1
 as supplied with the font artifact. This source tree excludes the font.
 
-The software license does not relicense model weights, third-party
-components, datasets, artwork or trademarks. Retain their notices.
+The Apache-2.0 grant includes the Najd-authored Hami Model weights
+distributed with the detector, including those embedded in hami.wasm.
+Third-party components and datasets retain their own terms. This grant
+does not cover artwork or trademarks. Retain the applicable notices.

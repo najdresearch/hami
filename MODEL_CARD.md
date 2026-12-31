@@ -1,4 +1,5 @@
 ---
+license: apache-2.0
 language:
 - ar
 - en
@@ -11,7 +12,19 @@ tags:
 
 A local hybrid detector for Arabic and English personal information. The Node.js SDK combines learned features and rules in a WebAssembly runtime. It returns text spans. The calling application chooses whether to mask or replace them.
 
-## Run locally
+## Run the model directly
+
+[Download the detector](https://huggingface.co/najdresearch/hami/resolve/main/hami.wasm) and [Node.js loader](https://huggingface.co/najdresearch/hami/resolve/main/detect.mjs) into one directory. The WebAssembly file contains the detector and its trained weights. Node.js 20.6+ needs no package installation for this example.
+
+```sh
+curl -fLO https://huggingface.co/najdresearch/hami/resolve/main/hami.wasm
+curl -fLO https://huggingface.co/najdresearch/hami/resolve/main/detect.mjs
+node detect.mjs
+```
+
+The example uses fictional English and Arabic text. To process your own input, import `detect` from `./detect.mjs` and call `detect(text)`. Results include matched text and UTF-16 offsets with an exclusive end. Keep results local. This is a WebAssembly detector, not a Transformers checkpoint.
+
+## Use the SDK for replacement and restoration
 
 Install with `npm install @najdresearch/hami@2026.12.31` on Node.js 20.6 or later. Save as `demo.mjs` and run `node demo.mjs`.
 
@@ -50,7 +63,7 @@ Check names, addresses, phone numbers, emails and other spans in context. Misses
 
 ## Distribution
 
-This card documents the [released SDK](https://github.com/najdresearch/hami). No separate weights are distributed here. Apache 2.0 covers Najd-authored software. The font, weights and third-party materials have separate terms. See [NOTICE](https://github.com/najdresearch/hami/blob/main/NOTICE).
+This card documents the [released SDK](https://github.com/najdresearch/hami). Apache 2.0 covers Najd-authored Hami software and model weights. The font and third-party materials retain their own terms. See [NOTICE](https://github.com/najdresearch/hami/blob/main/NOTICE).
 
 ## Separate regression preview
 
