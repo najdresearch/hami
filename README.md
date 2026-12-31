@@ -86,3 +86,9 @@ The workflow checks Arabic and English detection, spoofing, restoration and clea
 Gate runs in an isolated container on Linux AMD64 and ARM64 and uses a local mock upstream for
 JSON and streaming responses. The test fixtures use invented names, documentation email
 domains and phone numbers reserved for fiction.
+
+## Verification
+
+The [Lean 4 project](lean/) contains specifications and proofs for selected
+detector operations. CI checks the Arabic trailing-boundary rules and runs
+fictional Unicode cases through the matching C++ helper.
