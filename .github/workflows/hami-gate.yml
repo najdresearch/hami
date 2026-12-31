@@ -2,9 +2,14 @@ name: Publish Hami Gate
 on:
   workflow_dispatch:
 permissions: {}
+concurrency:
+  group: hami-gate-publication
+  cancel-in-progress: false
 env:
   IMAGE: ghcr.io/najdresearch/hami-gate
-  VERSION: v1.0-1231
+  VERSION: '1.2.0'
+  GATE_SHA256: '1676e27a677079ed0c845852aee48201c04a6bed2ea79a9eafeb63c077c3a46c'
+  WHEEL_SHA256: '8f1af60b770a9d3228d609d29a47f93c7e1b8667b8b56d30a1a49f82c83c7867'
 jobs:
   platform:
     if: github.repository == 'najdresearch/hami' && github.ref == 'refs/heads/main'
@@ -16,44 +21,64 @@ jobs:
     runs-on: ${{ matrix.runner }}
     permissions:
       packages: write
+    env:
+      ARCH: ${{ matrix.arch }}
     steps:
-      - name: Verify release inputs
+      - name: Verify release source and published PyPI wheel
+        shell: bash
         run: |
-          release="https://github.com/najdresearch/hami/releases/download/$VERSION"
-          context="hami-gate-sans-$VERSION.tar.gz"
-          wheel="najd_hami-1.0.post1231-py3-none-any.whl"
-          curl -fsSL "$release/$context" -o "$context"
-          echo "df68f1e34c92d73f1b89650e2cca9bf6a53fd82cd9e8ac5695215a324e09e316  $context" | sha256sum -c -
+          set -euo pipefail
+          release="https://huggingface.co/najdresearch/hami/resolve/6c9d7a1c6b50e4e1a7425eae8c378637e5c3a154/distribution"
+          archive="hami-gate-$VERSION.tar.gz"
+          wheel="najd_hami-$VERSION-py3-none-any.whl"
+          curl -fsSL --retry 3 "$release/$archive" -o "$archive"
+          echo "$GATE_SHA256  $archive" | sha256sum -c -
           mkdir context
-          tar -xzf "$context" -C context
-          cd context
-          curl -fsSL "$release/$wheel" -o "$wheel"
-          echo "b3da89ebe064faebaf4408d0871e4c85bd43b7a1631d52553275f3ec34de21e0  $wheel" | sha256sum -c -
-      - name: Build and test
+          tar -xzf "$archive" -C context
+          test -f context/Dockerfile
+          test ! -e "context/$wheel"
+          printf 'najd-hami==%s --hash=sha256:%s\n' "$VERSION" "$WHEEL_SHA256" > wheel.txt
+          python3 -m pip --isolated download --index-url https://pypi.org/simple \
+            --only-binary=:all: --no-deps --no-cache-dir --require-hashes \
+            --dest context -r wheel.txt
+          echo "$WHEEL_SHA256  context/$wheel" | sha256sum -c -
+      - name: Build and test both detector modes offline
+        shell: bash
         run: |
+          set -euo pipefail
+          tagged_image="$IMAGE:$VERSION-$ARCH-$GITHUB_RUN_ID"
           docker build --label "org.opencontainers.image.source=https://github.com/najdresearch/hami" \
             --label "org.opencontainers.image.version=$VERSION" \
-            --label "org.opencontainers.image.description=Hami Gate with Hami Sans" \
-            -t "$IMAGE:$VERSION-${{ matrix.arch }}" context
-          docker run --rm -i --network none --read-only --cap-drop ALL --entrypoint python \
-            "$IMAGE:$VERSION-${{ matrix.arch }}" -B - < context/smoke.py
+            --label "org.opencontainers.image.description=Hami Gate with Hami Model" \
+            -t "$tagged_image" context
+          isolated=(--rm -i --network none --read-only --cap-drop ALL --entrypoint python)
+          docker run "${isolated[@]}" "$tagged_image" -B - < context/test_modes.py
+          for mode in balanced maximum_protection; do
+            docker run "${isolated[@]}" -e "HAMI_MODE=$mode" "$tagged_image" -B - < context/smoke.py
+          done
       - name: Push tested platform image
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE:$VERSION-${{ matrix.arch }}"
+          docker push "$IMAGE:$VERSION-$ARCH-$GITHUB_RUN_ID"
   manifest:
     needs: platform
     runs-on: ubuntu-24.04
     permissions:
       packages: write
     steps:
-      - name: Publish and verify the multi-platform tag
+      - name: Publish and verify both multi-platform tags
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
         run: |
+          set -euo pipefail
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker buildx imagetools create -t "$IMAGE:$VERSION" \
-            "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
-          docker buildx imagetools inspect "$IMAGE:$VERSION"
+          docker buildx imagetools create -t "$IMAGE:$VERSION" -t "$IMAGE:latest" \
+            "$IMAGE:$VERSION-amd64-$GITHUB_RUN_ID" "$IMAGE:$VERSION-arm64-$GITHUB_RUN_ID"
+          for tag in "$VERSION" latest; do
+            docker buildx imagetools inspect --raw "$IMAGE:$tag" > "$tag.json"
+            jq -e '[.manifests[].platform | select(.os == "linux") | .architecture] | sort == ["amd64", "arm64"]' "$tag.json"
+          done
+          cmp "$VERSION.json" latest.json

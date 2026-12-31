@@ -1,0 +1,56 @@
+name: Publish Hami Node SDK
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: hami-npm-publication
+  cancel-in-progress: false
+jobs:
+  test:
+    if: github.repository == 'najdresearch/hami' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Test the pinned npm archive in a fresh install
+        run: |
+          set -euo pipefail
+          scratch=$(mktemp -d)
+          cp test/public/{fixtures.json,node_sdk.mjs} "$scratch"
+          cd "$scratch"
+          curl -fsSL --retry 3 'https://huggingface.co/najdresearch/hami/resolve/6c9d7a1c6b50e4e1a7425eae8c378637e5c3a154/distribution/najdresearch-hami-2027.1.1.tgz' -o sdk.tgz
+          echo 'd233324593e8ffa7fb6753cf01ff7eb62b0aa79bae58acc8760bc695636f3c40  sdk.tgz' | sha256sum -c -
+          echo '{"private":true,"type":"module"}' > package.json
+          npm install --ignore-scripts --no-audit --no-fund ./sdk.tgz
+          cp node_modules/@najdresearch/hami/test/model.test.js .
+          node --test model.test.js
+          node node_sdk.mjs
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Publish via npm trusted publishing
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 'https://huggingface.co/najdresearch/hami/resolve/6c9d7a1c6b50e4e1a7425eae8c378637e5c3a154/distribution/najdresearch-hami-2027.1.1.tgz' -o sdk.tgz
+          echo 'd233324593e8ffa7fb6753cf01ff7eb62b0aa79bae58acc8760bc695636f3c40  sdk.tgz' | sha256sum -c -
+          npm --version
+          npm publish ./sdk.tgz --access public --provenance --ignore-scripts --registry=https://registry.npmjs.org
