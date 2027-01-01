@@ -1,0 +1,82 @@
+name: Verify Hami delivery credentials
+on: workflow_dispatch
+permissions: {}
+jobs:
+  providers:
+    if: github.repository == 'najdresearch/hami' && github.ref == 'refs/heads/main'
+    environment: delivery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [docs, website, model]
+    steps:
+      - name: Read provider metadata only
+        env:
+          PROVIDER: ${{ matrix.provider }}
+          KEY: ${{ secrets[fromJSON('{"docs":"DOCS_READ_TOKEN","website":"RELEASE_REPO_TOKEN","model":"HF_TOKEN"}')[matrix.provider]] }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request as http
+          key = os.environ['KEY']
+          if not key:
+              raise SystemExit('Missing credential')
+          class Strict(http.HTTPRedirectHandler):
+              def redirect_request(self, *args):
+                  return None
+          def get(path):
+              req = http.Request(path, headers={'Authorization': 'Bearer '+key})
+              with http.build_opener(Strict).open(req, timeout=20) as res:
+                  return json.load(res)
+          provider = os.environ['PROVIDER']
+          if provider == 'model':
+              base = 'https://huggingface.co/api/'
+              auth = get(base+'whoami-v2')['auth']['accessToken']
+              if auth['role'] != 'fineGrained':
+                  raise SystemExit('Expected a fine-grained token')
+              repo = 'najdresearch/hami-pii'
+              model = get(base+'models/'+repo)
+              assert model['id'] == repo and any(f['rfilename']=='README.md' for f in model['siblings'])
+              grants = auth['fineGrained']['scoped']
+              assert any(g['entity'].get('name') == repo and 'repo.write' in g['permissions'] for g in grants), 'Missing scoped model write grant'
+              print('Verified scoped model grant and card visibility')
+          else:
+              base = 'https://api.github.com/'
+              assert get(base+'user')['id']
+              if provider == 'docs':
+                  repo = base+'repos/najdresearch/docs'
+                  assert get(repo)['private']
+                  assert get(repo+'/contents/projects.json?ref=main')['type']=='file'
+                  print('Verified private docs read access')
+              else:
+                  repo = base+'repos/najdresearch/najdresearch.com'
+                  assert get(repo+'/commits/main')['sha']
+                  assert get(repo+'/actions/workflows/deploy.yml')['state']=='active'
+                  print('Authenticated and read website commit and workflow. No dispatch attempted.')
+          PY
+  chrome:
+    if: github.repository == 'najdresearch/hami' && github.ref == 'refs/heads/main'
+    environment: delivery
+    permissions: {id-token: write}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77
+        id: auth
+        with:
+          workload_identity_provider: ${{ vars.CWS_PROVIDER }}
+          service_account: ${{ vars.CWS_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore.readonly
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Read Chrome listing status
+        env:
+          ACCESS: ${{ steps.auth.outputs.access_token }}
+          ITEM: ${{ secrets.ITEM_ID }}
+          PUBLISHER: ${{ secrets.PUBLISHER_ID }}
+        run: |
+          [[ "$ITEM" =~ ^[a-p]{32}$ && "$PUBLISHER" =~ ^[a-zA-Z0-9_-]+$ ]] || { echo "Missing listing or publisher ID"; exit 1; }
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $ACCESS" \
+            "https://chromewebstore.googleapis.com/v2/publishers/$PUBLISHER/items/$ITEM:fetchStatus" -o /dev/null
