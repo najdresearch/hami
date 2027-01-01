@@ -37,7 +37,7 @@ def main():
             policies = inspect(name + "/deployment-branch-policies")["branch_policies"]
             branches = {p["name"] for p in policies if p["type"] == "branch"}
             allowed = {"main"}
-            if name in {"build-assets", "npm", "pypi"}:
+            if name in {"build-assets", "npm"}:
                 allowed.add("validation/hami-" + Path("VERSION").read_text().strip())
             if "main" not in branches or not branches <= allowed or len(policies) != len(branches):
                 errors.append(f"{name}: check branch restrictions")

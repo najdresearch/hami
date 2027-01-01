@@ -90,7 +90,7 @@ jobs:
           JS
 
   verify-python:
-    if: inputs.target != 'chrome'
+    if: inputs.target != 'chrome' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     environment: pypi
     permissions: {id-token: write}

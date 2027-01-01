@@ -67,7 +67,7 @@ bash release/gate-test.sh
 
 ### Configure once
 
-Protect main, require review for workflow changes and restrict the release and pypi environments to main. Configure trusted publishing for najdresearch/hami on PyPI (hami-delivery.yml, environment pypi) and npm (hami-delivery.yml, environment npm). Both validation jobs exchange a short-lived identity and discard the response without uploading a package. Allow GitHub Actions to write GHCR packages and GitHub releases. Enable both Linux runners.
+Protect main, require review for workflow changes and restrict the release and pypi environments to main. Configure trusted publishing for najdresearch/hami on PyPI (hami-delivery.yml, environment pypi) and npm (hami-delivery.yml, environment npm). Only main may request a PyPI token. Validation branches install and test the wheel without PyPI access. On main, both trusted publishing checks exchange a short-lived identity and discard the response without uploading a package. Allow GitHub Actions to write GHCR packages and GitHub releases. Enable both Linux runners.
 
 From the repository root run `python3 release/check-settings.py` with an authenticated administrator CLI to inspect the environment policies and required secret names. The check does not retrieve secret values. Use the main-only delivery environment for production credentials. Update the npm environment branch rule when VERSION changes. The default core target needs no Chrome credentials or browser binary.
 
