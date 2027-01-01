@@ -73,9 +73,9 @@ Protect main, require review for workflow changes and restrict the release and p
 
 From the repository root run `python3 release/check-settings.py` with an authenticated administrator CLI to inspect the environment policies and required secret names. The check does not retrieve secret values. Use the main-only delivery environment for production credentials. Validation uses build-assets, which permits main and the reviewed validation branch. Update its branch rule and the npm environment rule when VERSION changes.
 
-- DOCS_READ_KEY is a read-only deploy key for najdresearch/docs in build-assets. Public source checks use the runner token.
+- DOCS_READ_TOKEN needs only Contents read on najdresearch/docs in delivery. Deploy keys are disabled. Validate guides in the private repository against the matching Hami commit on review branches. Public source checks use the runner token.
 
-- HAMI_BROWSER_WASM_URL supplies the HTTPS browser binary checked against release/bundle.py.
+- The build-assets environment holds R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and CLOUDFLARE_ACCOUNT_ID. Restrict reads to najd-hami-ci-assets. The key is the SHA-256 in release/bundle.py followed by .wasm. Rotate the bucket credential and docs deployment token before expiry.
 - RELEASE_REPO_TOKEN needs access only to najdresearch.com to read the main commit and dispatch and inspect the website workflow.
 - CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN, ITEM_ID and PUBLISHER_ID identify the existing Chrome Web Store listing and publisher.
 - HF_TOKEN permits writes to najdresearch/hami-pii. CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN deploy najdresearch-docs.

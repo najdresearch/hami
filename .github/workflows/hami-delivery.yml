@@ -54,14 +54,24 @@ jobs:
         id: sdk
         with: {name: sdks, path: build/release, if-no-files-found: error}
       - run: mv build/release build/verified
-      - run: python release/bundle.py
+      - name: Fetch pinned browser engine from the private build bucket
         env:
-          HAMI_BROWSER_WASM_URL: ${{ secrets.HAMI_BROWSER_WASM_URL }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: |
+          digest=$(python -c 'from release.bundle import WASM_SHA; print(WASM_SHA)')
+          aws s3api get-object --endpoint-url "https://$ACCOUNT.r2.cloudflarestorage.com" --bucket najd-hami-ci-assets --key "$digest.wasm" build/browser.wasm >/dev/null
+          echo "$digest  build/browser.wasm" | sha256sum -c -
+      - run: HAMI_BROWSER_WASM=build/browser.wasm python release/bundle.py
       - run: |
           unzip -q build/release/*.zip -d build/extension
           node release/check-chrome.mjs build/extension
           (cd build/release && sha256sum -c ../verified/SHA256SUMS)
       - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.confirm == steps.version.outputs.version
         with: {name: packages, path: build/release, if-no-files-found: error}
   images:
     needs: build
@@ -122,6 +132,7 @@ jobs:
     steps:
       - name: Verify main-only delivery settings
         env:
+          DOCS_READ_TOKEN: ${{ secrets.DOCS_READ_TOKEN }}
           RELEASE_REPO_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -133,7 +144,7 @@ jobs:
           PUBLISHER_ID: ${{ secrets.PUBLISHER_ID }}
         run: |
           missing=0
-          for name in RELEASE_REPO_TOKEN HF_TOKEN CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLIENT_ID CLIENT_SECRET REFRESH_TOKEN ITEM_ID PUBLISHER_ID; do
+          for name in DOCS_READ_TOKEN RELEASE_REPO_TOKEN HF_TOKEN CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLIENT_ID CLIENT_SECRET REFRESH_TOKEN ITEM_ID PUBLISHER_ID; do
             if [[ -z "${!name}" ]]; then echo "::error::Missing $name"; missing=1; fi
           done
           [[ "$ITEM_ID" =~ ^[a-p]{32}$ ]] || missing=1
