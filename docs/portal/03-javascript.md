@@ -3,13 +3,13 @@ title: JavaScript SDK
 group: SDKs
 slug: javascript
 ---
-The npm package uses its own detector. For the standalone research preview, see [Najd Hami PII in Python](/hami/model/) and its [measurements](/hami/performance/).
-
-Use Node.js 20.6 or later. Save examples in files ending in `.mjs`.
+The SDK includes the detector. No separate model download is needed.
 
 ## Install
 
-Install the [Node SDK](https://www.npmjs.com/package/@najdresearch/hami) in your project. With SDK 2027.1.1, `await Hami.load()` selects Balanced. Choose `await Hami.load({mode:"maximum_protection"})` for broader detection or `await Hami.load({model:"sans"})` for the font. The model uses a local Pyodide runtime. Reuse the instance and call `close()` after use.
+Use Node.js 20.6 or later and save as `demo.mjs`.
+
+Install [@najdresearch/hami from npm](https://www.npmjs.com/package/@najdresearch/hami) in your project.
 
 ```bash
 npm install @najdresearch/hami
@@ -17,40 +17,54 @@ npm install @najdresearch/hami
 
 ## Mask a message
 
+`detect` finds the details. `mask` replaces them with labels.
+
 ```javascript
 import { Hami } from "@najdresearch/hami";
 
-const pii = await Hami.load({ model: "hami" });
-const text = "تواصل مع خالد العتيبي عبر khalid@example.org";
-console.log(pii.mask(text));
+const hami = await Hami.load();
+const text = "Email Khalid Alotaibi at hr@company.com.";
+
+for (const hit of hami.detect(text)) {
+  console.log(hit.type, hit.text);
+}
+console.log(hami.mask(text));
+hami.close();
+```
+
+```text
+PERSON Khalid Alotaibi
+EMAIL hr@company.com
+Email [PERSON] at [EMAIL].
 ```
 
 ## Restore a reply
 
-Use fixed aliases only for this reproducible example. Review the transformed text before using a real assistant. Always close the request, even on failure.
+`replace` generates aliases. This example simulates a reply using the changed text, then restores the original details on your device.
 
 ```javascript
 import { Hami } from "@najdresearch/hami";
 
-const pii = await Hami.load({
-  spoofConfig: { pools: {
-    PERSON: ["Omar Reed"],
-    EMAIL: ["sami.fahad05361@example.com"]
-  }}
-});
-const prompt = "I want to send an email to Khalid Alotaibi. " +
-  "Ask him to send the signed contract to hr@company.com by Thursday.";
-const request = pii.prepare(prompt, "spoof");
+const hami = await Hami.load();
+const text = "Email Khalid Alotaibi at hr@company.com.";
+const request = hami.replace(text);
 try {
   console.log(request.text);
-  const reply = "Dear Omar Reed,\n\nPlease send the signed contract to " +
-    "sami.fahad05361@example.com by Thursday.\n\nBest regards,\n[Your Name]";
+  const reply = request.text.replace("Email ", "Please contact ");
   console.log(request.restore(reply));
 } finally {
   request.close();
 }
+hami.close();
 ```
 
-The restored reply addresses Khalid Alotaibi and uses hr@company.com. Use `request.restore(reply, ["PERSON"])` to restore only names.
+Sample output. Your aliases may differ.
 
-For optional credential checks and word filters, see [Hami Packs](/hami/packs/).
+```text
+Email Alice Collins at omar.rashid18533@example.com.
+Please contact Khalid Alotaibi at hr@company.com.
+```
+
+Keep the request private and review the text before sharing it. Only unchanged aliases can be restored reliably.
+
+[Advanced configuration](/hami/configuration/)

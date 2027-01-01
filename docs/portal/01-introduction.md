@@ -3,21 +3,15 @@ title: Introduction
 group: Start here
 slug: ""
 ---
-Try [Najd Hami PII in Python](/hami/model/) with or without the Hami SDK. The [Hugging Face model](https://huggingface.co/najdresearch/hami-pii) has its own [benchmarks](/hami/performance/) and [limitations](/hami/limitations/).
-
-Protect personal details before sending a prompt to an AI assistant. Hami detects names and contact details in Arabic and English, replaces them locally and restores matching aliases in the reply.
-
-The quickstart demonstrates Hami Model in Balanced mode. For mode selection, see [Python](/hami/python/) or [Node.js](/hami/javascript/). Choose **Restore** to check the full round trip with a saved reply.
+Hami finds personal details in Arabic and English. The SDK includes the detector and generates aliases on your device.
 
 <!-- sdk-example -->
 
-## Install
+## Which detector runs?
 
-- [Python SDK](/hami/python/) uses the `najd-hami` distribution.
-- [JavaScript SDK](/hami/javascript/) uses the `@najdresearch/hami` npm package.
-- [Hami Gate](/hami/gate/) runs as a Docker container.
+The SDK examples use the bundled privacy detector. To keep the standalone detector for both masking and reversible requests, use [`HamiPII.prepare()`](/hami/model/#restore-a-reply).
 
-[See how Hami works](/hami/architecture/), from font compilation to response restoration.
+[Follow a message through Hami](/hami/architecture/) to see where the mapping stays.
 
 ## Before you send
 

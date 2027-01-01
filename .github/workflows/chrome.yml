@@ -1,0 +1,75 @@
+name: Hami Chrome
+on:
+  workflow_call:
+    inputs:
+      confirm: {type: string, required: false, default: ''}
+permissions: {contents: read}
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    environment: build-assets
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - id: version
+        run: python3 -c 'from release.bundle import validate; print("version=" + validate(open("VERSION").read().strip()))' >> "$GITHUB_OUTPUT"
+      - name: Fetch pinned browser engine from the private build bucket
+        env:
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: |
+          mkdir -p build
+          digest=$(python3 -c 'from release.bundle import WASM_SHA; print(WASM_SHA)')
+          aws s3api get-object --endpoint-url "https://$ACCOUNT.r2.cloudflarestorage.com" --bucket najd-hami-ci-assets --key "$digest.wasm" build/browser.wasm >/dev/null
+          echo "$digest  build/browser.wasm" | sha256sum -c -
+      - run: |
+          HAMI_BROWSER_WASM=build/browser.wasm python3 release/bundle.py --chrome
+          unzip -q build/chrome/*.zip -d build/extension
+          node release/check-chrome.mjs build/extension
+      - uses: actions/upload-artifact@v4
+        with: {name: extension, path: build/chrome, if-no-files-found: error}
+  approve:
+    needs: package
+    if: inputs.confirm != ''
+    runs-on: ubuntu-24.04
+    environment: release
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          CONFIRM: ${{ inputs.confirm }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          test "$CONFIRM" = "$VERSION"
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "$GITHUB_SHA"
+  chrome:
+    permissions: {contents: read, id-token: write}
+    environment: delivery
+    needs: approve
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with: {name: extension, path: build/release}
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77
+        id: auth
+        with:
+          workload_identity_provider: ${{ vars.CWS_PROVIDER }}
+          service_account: ${{ vars.CWS_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+          create_credentials_file: false
+          export_environment_variables: false
+      - run: (cd build/release && sha256sum -c SHA256SUMS) && bash release/chrome.sh build/release/*.zip
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          ITEM_ID: ${{ secrets.ITEM_ID }}
+          PUBLISHER_ID: ${{ secrets.PUBLISHER_ID }}

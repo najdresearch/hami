@@ -1,46 +1,281 @@
-name: Publish Hami Python SDK
+name: Hami release
 on:
+  push:
+    branches: [main, 'validation/hami-*']
+    paths: [VERSION, 'release/**', '.github/workflows/hami-*.yml', 'src/**']
   workflow_dispatch:
-permissions: {}
+    inputs:
+      target:
+        description: Release target
+        type: choice
+        options: [core, chrome]
+        default: core
+      confirm:
+        description: 'Blank builds and tests only. Enter VERSION to publish from main.'
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: hami-release-${{ inputs.target || 'core' }}
+  cancel-in-progress: false
 jobs:
   build:
-    if: github.repository == 'najdresearch/hami' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
+    if: inputs.target != 'chrome' && github.repository == 'najdresearch/hami' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/validation/hami-'))
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-      - name: Verify the release wheel and both detector modes
+        with: {persist-credentials: false}
+      - id: version
+        env:
+          CONFIRM: ${{ inputs.confirm }}
         run: |
-          set -euo pipefail
-          mkdir -p build/dist
-          wheel=build/dist/najd_hami-1.2.0-py3-none-any.whl
-          curl -fsSL --retry 3 'https://huggingface.co/najdresearch/hami/resolve/6c9d7a1c6b50e4e1a7425eae8c378637e5c3a154/distribution/najd_hami-1.2.0-py3-none-any.whl' -o "$wheel"
-          echo "8f1af60b770a9d3228d609d29a47f93c7e1b8667b8b56d30a1a49f82c83c7867  $wheel" | sha256sum -c -
-          python -m pip install --only-binary=:all: "$wheel"
-          python -m pip check
-          python -I release/smoke.py
-          python -I test/public/python_sdk.py 1.2.0
+          v=$(cat VERSION)
+          [[ "$v" =~ ^[1-9][0-9]{0,4}\.[0-9]{1,5}\.[0-9]{1,5}$ ]]
+          [[ -z "$CONFIRM" || "$CONFIRM" == "$v" ]]
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - run: |
+          npm ci --ignore-scripts
+          python release/build.py build
+          python release/stage-python.py
+          npm test
+          npm run example
+      - name: Build and test SDK archives
+        run: |
+          python release/test_core.py
+          python release/bundle.py
+          bash release/verify.sh
       - uses: actions/upload-artifact@v4
-        with:
-          name: python-wheel
-          path: build/dist/*.whl
-          if-no-files-found: error
-  publish:
+        with: {name: sdks, path: build/release, if-no-files-found: error}
+  images:
     needs: build
-    runs-on: ubuntu-latest
-    environment: pypi
+    uses: ./.github/workflows/hami-gate.yml
+  sites:
+    if: inputs.target != 'chrome'
+    uses: ./.github/workflows/hami-sites.yml
+  verify-npm:
+    if: inputs.target != 'chrome'
+    environment: npm
+    runs-on: ubuntu-24.04
     permissions:
       id-token: write
     steps:
+      # No checkout, dependencies, package scripts, or npm credentials in this job.
+      - name: Exchange the GitHub identity for npm access and discard it
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          const endpoint = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          endpoint.searchParams.set("audience", "npm:registry.npmjs.org");
+          const request = async (url, method, bearer, provider) => {
+            if (!bearer) throw new Error("Missing " + provider + " credential");
+            const response = await fetch(url, {
+              method, redirect: "error", signal: AbortSignal.timeout(30000),
+              headers: {authorization: "Bearer " + bearer, accept: "application/json"}
+            });
+            if (!response.ok) throw new Error(provider + " refused the exchange (HTTP " + response.status + ")");
+            return response.json();
+          };
+          const identity = await request(endpoint, "GET", process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN, "GitHub");
+          const url = "https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/@najdresearch%2fhami";
+          const result = await request(url, "POST", identity.value, "npm");
+          if (typeof result.token !== "string" || !result.token.length) throw new Error("No npm token returned");
+          console.log("npm accepted the GitHub OIDC identity for @najdresearch/hami. No package writes requested.");
+          JS
+
+  verify-python:
+    if: inputs.target != 'chrome' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions: {id-token: write}
+    steps:
+      - name: Verify PyPI trusted publishing without uploading a file
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, urllib.request as http
+          endpoint=os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']+'&audience=pypi'
+          req=http.Request(endpoint,headers={'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
+          identity=json.load(http.urlopen(req,timeout=20))['value']
+          req=http.Request('https://pypi.org/_/oidc/mint-token',data=json.dumps({'token':identity}).encode(),headers={'Content-Type':'application/json'})
+          if not json.load(http.urlopen(req,timeout=20)).get('token'):
+              raise SystemExit('No token issued')
+          print('PyPI accepted the workflow identity. Token discarded.')
+          PYTHON
+  configuration:
+    if: inputs.target != 'chrome' && github.ref == 'refs/heads/main'
+    environment: delivery
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify main-only delivery settings
+        env:
+          DOCS_READ_TOKEN: ${{ secrets.DOCS_READ_TOKEN }}
+          RELEASE_REPO_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          missing=0
+          for name in DOCS_READ_TOKEN RELEASE_REPO_TOKEN HF_TOKEN CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [[ -z "${!name}" ]]; then echo "::error::Missing $name"; missing=1; fi
+          done
+          exit "$missing"
+  approve:
+    needs: [build, images, sites, configuration, verify-python, verify-npm]
+    if: inputs.target != 'chrome' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.confirm != '' && inputs.confirm == needs.build.outputs.version
+    runs-on: ubuntu-24.04
+    environment: release
+    steps:
+      - name: Check publishing configuration before registry writes
+        env:
+          V: ${{ needs.build.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "$GITHUB_SHA"
+          for url in "https://pypi.org/pypi/najd-hami/$V/json" "https://registry.npmjs.org/@najdresearch%2fhami/$V"; do
+            status=$(curl -sS --retry 3 --max-time 30 -o /dev/null -w '%{http_code}' "$url")
+            [[ "$status" == 404 ]] || { echo "Expected unused version $V at $url, received $status"; exit 1; }
+          done
+          gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --paginate --jq '.[].name' > tags.txt
+          if grep -Fxq "v$V" tags.txt; then exit 1; fi
+  pypi:
+    needs: approve
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions: {id-token: write}
+    steps:
       - uses: actions/download-artifact@v4
-        with:
-          name: python-wheel
-          path: dist
-      - name: Publish to PyPI via OIDC
-        uses: pypa/gh-action-pypi-publish@release/v1
+        with: {name: sdks}
+      - run: sha256sum -c SHA256SUMS && mkdir dist && cp *.whl dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+  npm:
+    needs: approve
+    environment: npm
+    permissions: {contents: read, id-token: write}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-node@v4
+        with: {node-version: '24', registry-url: 'https://registry.npmjs.org/'}
+      - uses: actions/download-artifact@v4
+        with: {name: sdks}
+      - run: |
+          sha256sum -c SHA256SUMS
+          npm publish ./*.tgz --access public --provenance --ignore-scripts --registry=https://registry.npmjs.org/
+  installs:
+    needs: [pypi, npm]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - run: |
+          for attempt in {1..6}; do
+            bash release/verify.sh registry && exit 0
+            sleep 30
+          done
+          exit 1
+  docker:
+    needs: [installs, build]
+    runs-on: ubuntu-24.04
+    permissions: {packages: write, contents: read}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'image-*', merge-multiple: true}
+      - uses: docker/setup-buildx-action@v3
+      - env:
+          V: ${{ needs.build.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          image=ghcr.io/najdresearch/hami-gate
+          for arch in amd64 arm64; do
+            docker load -i "$arch.tar.gz"
+            test "$(docker inspect -f '{{.Architecture}}' hami-gate:$V)" = "$arch"
+            tag="$image:$V-$GITHUB_RUN_ID-$arch"
+            docker tag "hami-gate:$V" "$tag"
+            docker push "$tag"
+          done
+          docker buildx imagetools create -t "$image:$V" -t "$image:latest" "$image:$V-$GITHUB_RUN_ID-amd64" "$image:$V-$GITHUB_RUN_ID-arm64"
+          docker buildx imagetools inspect "$image:$V" --raw | jq -e '[.manifests[].platform.architecture]|sort==["amd64","arm64"]'
+  public-check:
+    needs: [docker, build]
+    uses: ./.github/workflows/public-installs.yml
+    with:
+      tag: v${{ needs.build.outputs.version }}
+  model-card:
+    environment: delivery
+    needs: public-check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: pip install 'huggingface_hub>=1,<2'
+      - run: python release/update-card.py
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+  docs:
+    environment: delivery
+    needs: model-card
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: docs}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - run: tar xzf docs.tgz && npm install --no-save cf@1.4.0
+      - run: ./node_modules/.bin/cf deploy --prebuilt
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - run: curl -fsSL --retry 5 https://docs.najdresearch.com/hami/configuration/ -o /dev/null
+  website:
+    environment: delivery
+    needs: [docs, sites]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN }}
+          EXPECTED: ${{ needs.sites.outputs.website }}
+        run: |
+          repo=najdresearch/najdresearch.com
+          test "$(gh api repos/$repo/commits/main --jq .sha)" = "$EXPECTED"
+          start=$(date -u +%FT%TZ)
+          gh workflow run deploy.yml --repo "$repo" --ref main -f confirm=najdresearch.com
+          for attempt in {1..30}; do
+            id=$(gh run list --repo "$repo" --workflow deploy.yml --commit "$EXPECTED" --created ">=$start" --event workflow_dispatch --json databaseId --jq '.[0].databaseId // empty')
+            if [[ -n "$id" ]]; then break; fi
+            sleep 5
+          done
+          test -n "$id"
+          gh run watch "$id" --repo "$repo" --exit-status
+          curl -fsSL --retry 5 https://najdresearch.com/hami/ -o site.html
+          grep -q '@najdresearch/hami' site.html
+  release:
+    needs: [website, build]
+    runs-on: ubuntu-24.04
+    permissions: {contents: write}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: sdks}
+      - env:
+          V: ${{ needs.build.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release create "v$V" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes --title "Hami $V" *.whl *.tgz SHA256SUMS
+
+  chrome-only:
+    if: github.repository == 'najdresearch/hami' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.target == 'chrome'
+    permissions: {contents: read, id-token: write}
+    uses: ./.github/workflows/chrome.yml
+    with:
+      confirm: ${{ inputs.confirm }}

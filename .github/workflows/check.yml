@@ -16,5 +16,6 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm ci --ignore-scripts
+      - run: python3 -B release/test_bundle.py
       - run: npm test
       - run: npm run example

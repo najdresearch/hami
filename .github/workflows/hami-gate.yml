@@ -1,81 +1,24 @@
-name: Publish Hami Gate
-on:
-  workflow_dispatch:
-permissions: {}
-concurrency:
-  group: hami-gate-publication
-  cancel-in-progress: false
-env:
-  IMAGE: ghcr.io/najdresearch/hami-gate
-  VERSION: '1.2.0'
-  GATE_SHA256: '1676e27a677079ed0c845852aee48201c04a6bed2ea79a9eafeb63c077c3a46c'
-  WHEEL_SHA256: '8f1af60b770a9d3228d609d29a47f93c7e1b8667b8b56d30a1a49f82c83c7867'
+name: Test Gate images
+on: workflow_call
+permissions: {contents: read}
 jobs:
-  platform:
-    if: github.repository == 'najdresearch/hami' && github.ref == 'refs/heads/main'
+  gate:
     strategy:
       matrix:
         include:
-          - { arch: amd64, runner: ubuntu-24.04 }
-          - { arch: arm64, runner: ubuntu-24.04-arm }
+          - {runner: ubuntu-24.04, arch: amd64}
+          - {runner: ubuntu-24.04-arm, arch: arm64}
     runs-on: ${{ matrix.runner }}
-    permissions:
-      packages: write
-    env:
-      ARCH: ${{ matrix.arch }}
     steps:
-      - name: Verify release source and published PyPI wheel
-        shell: bash
-        run: |
-          set -euo pipefail
-          release="https://huggingface.co/najdresearch/hami/resolve/6c9d7a1c6b50e4e1a7425eae8c378637e5c3a154/distribution"
-          archive="hami-gate-$VERSION.tar.gz"
-          wheel="najd_hami-$VERSION-py3-none-any.whl"
-          curl -fsSL --retry 3 "$release/$archive" -o "$archive"
-          echo "$GATE_SHA256  $archive" | sha256sum -c -
-          mkdir context
-          tar -xzf "$archive" -C context
-          test -f context/Dockerfile
-          test ! -e "context/$wheel"
-          curl -fsSL --retry 3 'https://files.pythonhosted.org/packages/f5/51/c8755537e324b50088fa36e19f2b2d4e3ba87bbccda270973d76292fe3a8/najd_hami-1.2.0-py3-none-any.whl' -o "context/$wheel"
-          echo "$WHEEL_SHA256  context/$wheel" | sha256sum -c -
-      - name: Build and test both detector modes offline
-        shell: bash
-        run: |
-          set -euo pipefail
-          tagged_image="$IMAGE:$VERSION-$ARCH-$GITHUB_RUN_ID"
-          docker build --label "org.opencontainers.image.source=https://github.com/najdresearch/hami" \
-            --label "org.opencontainers.image.version=$VERSION" \
-            --label "org.opencontainers.image.description=Hami Gate with Hami Model" \
-            -t "$tagged_image" context
-          isolated=(--rm -i --network none --read-only --cap-drop ALL --entrypoint python)
-          docker run "${isolated[@]}" "$tagged_image" -B - < context/test_modes.py
-          for mode in balanced maximum_protection; do
-            docker run "${isolated[@]}" -e "HAMI_MODE=$mode" "$tagged_image" -B - < context/smoke.py
-          done
-      - name: Push tested platform image
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE:$VERSION-$ARCH-$GITHUB_RUN_ID"
-  manifest:
-    needs: platform
-    runs-on: ubuntu-24.04
-    permissions:
-      packages: write
-    steps:
-      - name: Publish and verify both multi-platform tags
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker buildx imagetools create -t "$IMAGE:$VERSION" -t "$IMAGE:latest" \
-            "$IMAGE:$VERSION-amd64-$GITHUB_RUN_ID" "$IMAGE:$VERSION-arm64-$GITHUB_RUN_ID"
-          for tag in "$VERSION" latest; do
-            docker buildx imagetools inspect --raw "$IMAGE:$tag" > "$tag.json"
-            jq -e '[.manifests[].platform | select(.os == "linux") | .architecture] | sort == ["amd64", "arm64"]' "$tag.json"
-          done
-          cmp "$VERSION.json" latest.json
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with: {name: sdks, path: build/release}
+      - run: |
+          (cd build/release && sha256sum -c SHA256SUMS)
+          bash release/gate-test.sh
+          docker save "hami-gate:$(cat VERSION)" | gzip > ${{ matrix.arch }}.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ matrix.arch }}
+          path: ${{ matrix.arch }}.tar.gz

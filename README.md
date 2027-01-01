@@ -2,122 +2,11 @@
 
 Detect personal information in Arabic and English, replace it with aliases, and restore matching aliases in a reply. Detection runs locally in Python and Node.js.
 
-## Najd Hami PII
+## Use the bundled PII detector
 
-[Download on Hugging Face](https://huggingface.co/najdresearch/hami-pii) · [Python guide](https://docs.najdresearch.com/hami/model/) · [Benchmark results](#evaluation) · [Najd Arena](https://najdarena.com/benchmarks/pii#hami-pii)
+The SDK includes its detector. Use `detect` to find personal details, `mask` for permanent labels and `replace` when you need to restore a reply.
 
-The Apache 2.0 research preview runs locally on a CPU. The 14.56 MiB WebAssembly detector finds personal details. **Use it alone** to mask text, or **add the SDK** to replace details with aliases and restore them in a reply. Both examples run the same detector.
-
-In a Python virtual environment, download the release to a new folder. Review [the helper](https://huggingface.co/najdresearch/hami-pii/blob/main/hami_pii.py) before importing it. Run the examples from that folder.
-
-```sh
-python -m pip install huggingface_hub wasmtime
-hf download najdresearch/hami-pii --local-dir hami-pii
-cd hami-pii
-```
-
-### Without the SDK
-
-```python
-from hami_pii import HamiPII
-
-pii = HamiPII()
-print(pii.mask("Email Khalid Alotaibi at hr@company.com."))
-print(pii.mask("بريد سارة الحربي هو ada@example.org"))
-```
-
-```text
-Email [PERSON] at [EMAIL].
-بريد [PERSON] هو [EMAIL]
-```
-
-Reuse the detector across messages. Call `pii.detect(text)` for labeled spans. Plain labels like `[EMAIL]` cannot be reversed.
-
-### With the Hami SDK
-
-From the same folder, install the optional [Python package](https://pypi.org/project/najd-hami/).
-
-```sh
-python -m pip install najd-hami
-```
-
-```python
-from hami_pii import HamiPII
-
-pii = HamiPII()
-draft = "Email Khalid Alotaibi at hr@company.com."
-with pii.prepare(draft, mode="spoof") as request:
-    # Simulate an assistant replying with the same aliases.
-    reply = request.text.replace("Email ", "Please contact ")
-    print(request.restore(reply))
-```
-
-```text
-Please contact Khalid Alotaibi at hr@company.com.
-```
-
-Review `request.text` before sending it anywhere. Only matching aliases can be restored within the open request. The SDK's built-in detector can return different matches from the Hub preview.
-
-## Try it
-
-[Node SDK](https://www.npmjs.com/package/@najdresearch/hami) · [Example](examples/round-trip.js) · [Tests](test/) · [Developer guides](https://docs.najdresearch.com/hami/)
-
-Use Node.js 20.6 or newer. Install the SDK from npm and save the example as `demo.mjs`.
-
-```sh
-npm install @najdresearch/hami
-```
-
-```js
-import { Hami } from "@najdresearch/hami";
-
-const engine = await Hami.load({ model: "hami" });
-const message = "راسلني على ali@example.org";
-const session = engine.prepare(message, "spoof");
-
-// This fictional example simulates an unchanged reply locally.
-console.log(session.text);
-console.log(session.restore(session.text));
-```
-
-Run `node demo.mjs`. The first line contains a generated email alias. The second line restores the original message.
-
-## Choose an operation
-
-| Call | Result |
-| --- | --- |
-| `engine.detect(text)` | Detected spans for review |
-| `engine.detectMany(messages)` | One set of detections per input |
-| `engine.prepare(text, "mask")` | A session with placeholders in `session.text` |
-| `engine.prepare(text, "spoof")` | A session with synthetic replacements in `session.text` |
-| `session.restore(reply)` | Restores matching references using that session |
-
-## Choose a mode
-
-These choices apply to the SDK’s bundled detectors and Gate. The standalone [Hugging Face preview](#najd-hami-pii) uses its own detector.
-
-| Choice | Python | Node.js | Gate |
-| --- | --- | --- | --- |
-| Balanced (default) | `Hami()` | `await Hami.load()` | `HAMI_MODE=balanced` |
-| Maximum Protection | `Hami(mode="maximum_protection")` | `await Hami.load({mode:"maximum_protection"})` | `HAMI_MODE=maximum_protection` |
-| Font only | `Hami(model="sans")` | `await Hami.load({model:"sans"})` | `HAMI_DETECTOR=sans` |
-
-Balanced routes Arabic and English by script and combines evidence inside mixed messages. Maximum Protection keeps both detectors’ raw results. It covers more private text overall and can mask more ordinary words. The modes can disagree on individual spans. See the [measurements and limitations](MODEL_CARD.md).
-
-In Node.js, the model loads a local Python runtime through Pyodide. Reuse a loaded instance and close it after use.
-
-## Gate
-
-```sh
-docker run --rm -p 127.0.0.1:8769:8769 ghcr.io/najdresearch/hami-gate:1.2.0 --upstream https://api.openai.com/v1
-```
-
-Set the client base URL to `http://127.0.0.1:8769/v1`. To enable Maximum Protection, include `-e HAMI_MODE=maximum_protection` before the image name. Gate spoofs outgoing text and restores matching aliases on JSON and streaming replies.
-
-## Python
-
-To use the bundled SDK detector directly, install Hami from PyPI. The distribution is `najd-hami` and the
-Python import is `hami`.
+### Python
 
 ```sh
 python -m pip install najd-hami
@@ -126,11 +15,62 @@ python -m pip install najd-hami
 ```python
 from hami import Hami
 
-engine = Hami()
-with engine.prepare("Email ada@example.org", mode="spoof") as draft:
-    print(draft.text)
-    print(draft.restore(draft.text))
+hami = Hami()
+text = "Email Khalid Alotaibi at hr@company.com."
+
+print([hit["type"] for hit in hami.detect(text)])
+print(hami.mask(text))
+
+with hami.replace(text) as request:
+    print(request.text)
+    reply = request.text.replace("Email ", "Please contact ")
+    print(request.restore(reply))
 ```
+
+### Node.js
+
+Save the example as `demo.mjs` and run it with `node demo.mjs`.
+
+```sh
+npm install @najdresearch/hami
+```
+
+```javascript
+import { Hami } from "@najdresearch/hami";
+
+const hami = await Hami.load();
+const text = "Email Khalid Alotaibi at hr@company.com.";
+
+console.log(hami.detect(text).map(hit => hit.type));
+console.log(hami.mask(text));
+
+const request = hami.replace(text);
+try {
+  console.log(request.text);
+  const reply = request.text.replace("Email ", "Please contact ");
+  console.log(request.restore(reply));
+} finally {
+  request.close();
+  hami.close();
+}
+```
+
+Hami generates the aliases automatically. The example simulates a reply using those same aliases. Only the original request can restore its mapping.
+
+| Step | Example result |
+| --- | --- |
+| Detect | `PERSON`, `EMAIL` |
+| Mask | Email [PERSON] at [EMAIL]. |
+| Replace | Email Alice Collins at omar.rashid18533@example.com. |
+| Restore | Please contact Khalid Alotaibi at hr@company.com. |
+
+Your aliases may differ. Review `request.text` before sharing it. Keep the mapping private and check the restored reply for missing or edited aliases.
+
+See [Advanced configuration](https://docs.najdresearch.com/hami/configuration/) for extensions, custom models and alias settings.
+
+## Gate
+
+Use [Hami Gate](https://docs.najdresearch.com/hami/gate/) with an OpenAI-compatible client to process prompts and restore matching aliases in replies.
 
 ## How it works
 
@@ -140,6 +80,12 @@ Local reply ← restore matching aliases ← assistant response
 ```
 
 The mapping stays in the session. For a worked example, [follow the contract email](https://najdresearch.com/hami/#chrome).
+
+## Standalone Najd Hami PII research preview
+
+The [Hugging Face model](https://huggingface.co/najdresearch/hami-pii) runs independently of the SDK. Its benchmark scores apply to Model B. The SDK uses a separate bundled detector by default.
+
+[Run Model B in Python](https://docs.najdresearch.com/hami/model/) · [Benchmark results](https://najdarena.com/benchmarks/pii#hami-pii)
 
 ## Evaluation
 
@@ -193,9 +139,11 @@ See the [license notice](NOTICE) and [source attribution](NOTICE.md). The SDK an
 
 ## Public release checks
 
-Publishing a GitHub release runs the [public install workflow](.github/workflows/public-installs.yml).
-Publish the matching PyPI version, npm tag and GHCR image before running the checks. If a registry
-is still processing the release, dispatch the workflow again with its tag.
+One [Hami release workflow](.github/workflows/hami-delivery.yml) uses [VERSION](VERSION)
+for PyPI, npm, the Gate container and the Chrome extension. It checks fresh installs
+before updating the model card, guides and website. Chrome Web Store review can
+delay extension availability. See the [release guide](release/README.md#release-hami)
+for configuration and recovery.
 
 The workflow checks Arabic and English detection, spoofing, restoration and clean controls.
 Gate runs in an isolated container on Linux AMD64 and ARM64 and uses a local mock upstream for

@@ -3,7 +3,7 @@ title: Najd Hami PII
 group: Start here
 slug: model
 ---
-Find names and contact details in Arabic and English on your own device. The [standalone research preview](https://huggingface.co/najdresearch/hami-pii) runs a 14.56 MiB WebAssembly detector on the CPU. You only need the Hami SDK for reversible requests.
+Find names and contact details in Arabic and English on your own device. The [standalone model](https://huggingface.co/najdresearch/hami-pii) runs a 14.56 MiB WebAssembly detector on the CPU. You only need the Hami SDK for reversible requests.
 
 ## Download the model
 

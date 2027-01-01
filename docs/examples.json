@@ -1,10 +1,10 @@
 {
   "version": "0.33.0",
   "artifacts": {
-    "hami-0.33.0-py3-none-any.whl": "9524a96d4518981c1dcdaba8514fc35730c5912e240a69fb25173ca7f0864bed",
-    "najdresearch-hami-0.33.0.tgz": "5b8732c6b53ff3cb07dfe92fec680e29790f6e626e4a4e0d40ebbef129e8c22a"
+    "najd_hami-2027.1.2-py3-none-any.whl": "0284852d3d11e268944ae9fa10dfd365caba9175fab259337e713eb9a6365971",
+    "najdresearch-hami-2027.1.2.tgz": "950193463478947251db2dfdb9626a9b94dc02f4846a7cac19dedfacb72bb39f"
   },
-  "examples": [
+  "walkthrough": [
     {
       "lang": "en",
       "prompt": "I want to send an email to Khalid Alotaibi. Ask him to send the signed contract to hr@company.com by Thursday.",
@@ -22,25 +22,11 @@
         ]
       ],
       "steps": {
-        "detect": {
-          "python": "from hami import Hami\n\npii = Hami()\nprompt = \"I want to send an email to Khalid Alotaibi. Ask him to send the signed contract to hr@company.com by Thursday.\"\nfor match in pii.detect(prompt):\n    print(match[\"type\"], match[\"text\"])",
-          "javascript": "import { Hami } from \"@najdresearch/hami\";\n\nconst pii = await Hami.load();\nconst prompt = \"I want to send an email to Khalid Alotaibi. Ask him to send the signed contract to hr@company.com by Thursday.\";\nfor (const match of pii.detect(prompt)) {\n  console.log(match.type, match.text);\n}",
-          "output": "PERSON Khalid Alotaibi\nEMAIL hr@company.com"
-        },
         "replace": {
-          "python": "from hami import Hami\n\npii = Hami(spoof_config={\"pools\": {\n    \"PERSON\": [\"Omar Reed\"],\n    \"EMAIL\": [\"sami.fahad05361@example.com\"]\n}})\nprompt = \"I want to send an email to Khalid Alotaibi. Ask him to send the signed contract to hr@company.com by Thursday.\"\nwith pii.prepare(prompt, mode=\"spoof\") as request:\n    print(request.text)",
-          "javascript": "import { Hami } from \"@najdresearch/hami\";\n\nconst pii = await Hami.load({\n  spoofConfig: { pools: {\n    PERSON: [\"Omar Reed\"],\n    EMAIL: [\"sami.fahad05361@example.com\"]\n  }}\n});\nconst prompt = \"I want to send an email to Khalid Alotaibi. Ask him to send the signed contract to hr@company.com by Thursday.\";\nconst request = pii.prepare(prompt, \"spoof\");\ntry {\n  console.log(request.text);\n} finally {\n  request.close();\n}",
           "output": "I want to send an email to Omar Reed. Ask him to send the signed contract to sami.fahad05361@example.com by Thursday."
         },
         "restore": {
-          "python": "from hami import Hami\n\npii = Hami(spoof_config={\"pools\": {\n    \"PERSON\": [\"Omar Reed\"],\n    \"EMAIL\": [\"sami.fahad05361@example.com\"]\n}})\nprompt = \"I want to send an email to Khalid Alotaibi. Ask him to send the signed contract to hr@company.com by Thursday.\"\nwith pii.prepare(prompt, mode=\"spoof\") as request:\n    reply = \"Dear Omar Reed,\\n\\nPlease send the signed contract to sami.fahad05361@example.com by Thursday.\\n\\nBest regards,\\n[Your Name]\"\n    print(request.restore(reply))",
-          "javascript": "import { Hami } from \"@najdresearch/hami\";\n\nconst pii = await Hami.load({\n  spoofConfig: { pools: {\n    PERSON: [\"Omar Reed\"],\n    EMAIL: [\"sami.fahad05361@example.com\"]\n  }}\n});\nconst prompt = \"I want to send an email to Khalid Alotaibi. Ask him to send the signed contract to hr@company.com by Thursday.\";\nconst request = pii.prepare(prompt, \"spoof\");\ntry {\n  const reply = \"Dear Omar Reed,\\n\\nPlease send the signed contract to sami.fahad05361@example.com by Thursday.\\n\\nBest regards,\\n[Your Name]\";\n  console.log(request.restore(reply));\n} finally {\n  request.close();\n}",
           "output": "Dear Khalid Alotaibi,\n\nPlease send the signed contract to hr@company.com by Thursday.\n\nBest regards,\n[Your Name]"
-        },
-        "mask": {
-          "python": "from hami import Hami\n\npii = Hami()\nprompt = \"I want to send an email to Khalid Alotaibi. Ask him to send the signed contract to hr@company.com by Thursday.\"\nprint(pii.mask(prompt))",
-          "javascript": "import { Hami } from \"@najdresearch/hami\";\n\nconst pii = await Hami.load();\nconst prompt = \"I want to send an email to Khalid Alotaibi. Ask him to send the signed contract to hr@company.com by Thursday.\";\nconsole.log(pii.mask(prompt));",
-          "output": "I want to send an email to [PERSON]. Ask him to send the signed contract to [EMAIL] by Thursday."
         }
       }
     },
@@ -61,25 +47,89 @@
         ]
       ],
       "steps": {
-        "detect": {
-          "python": "from hami import Hami\n\npii = Hami()\nprompt = \"اكتب رسالة إلى خالد العتيبي ليُرسل العقد الموقّع إلى hr@company.com قبل الخميس.\"\nfor match in pii.detect(prompt):\n    print(match[\"type\"], match[\"text\"])",
-          "javascript": "import { Hami } from \"@najdresearch/hami\";\n\nconst pii = await Hami.load();\nconst prompt = \"اكتب رسالة إلى خالد العتيبي ليُرسل العقد الموقّع إلى hr@company.com قبل الخميس.\";\nfor (const match of pii.detect(prompt)) {\n  console.log(match.type, match.text);\n}",
-          "output": "PERSON خالد العتيبي\nEMAIL hr@company.com"
-        },
         "replace": {
-          "python": "from hami import Hami\n\npii = Hami(spoof_config={\"pools\": {\n    \"PERSON\": [\"عمر الحربي\"],\n    \"EMAIL\": [\"sami.fahad05361@example.com\"]\n}})\nprompt = \"اكتب رسالة إلى خالد العتيبي ليُرسل العقد الموقّع إلى hr@company.com قبل الخميس.\"\nwith pii.prepare(prompt, mode=\"spoof\") as request:\n    print(request.text)",
-          "javascript": "import { Hami } from \"@najdresearch/hami\";\n\nconst pii = await Hami.load({\n  spoofConfig: { pools: {\n    PERSON: [\"عمر الحربي\"],\n    EMAIL: [\"sami.fahad05361@example.com\"]\n  }}\n});\nconst prompt = \"اكتب رسالة إلى خالد العتيبي ليُرسل العقد الموقّع إلى hr@company.com قبل الخميس.\";\nconst request = pii.prepare(prompt, \"spoof\");\ntry {\n  console.log(request.text);\n} finally {\n  request.close();\n}",
           "output": "اكتب رسالة إلى عمر الحربي ليُرسل العقد الموقّع إلى sami.fahad05361@example.com قبل الخميس."
         },
         "restore": {
-          "python": "from hami import Hami\n\npii = Hami(spoof_config={\"pools\": {\n    \"PERSON\": [\"عمر الحربي\"],\n    \"EMAIL\": [\"sami.fahad05361@example.com\"]\n}})\nprompt = \"اكتب رسالة إلى خالد العتيبي ليُرسل العقد الموقّع إلى hr@company.com قبل الخميس.\"\nwith pii.prepare(prompt, mode=\"spoof\") as request:\n    reply = \"عزيزي عمر الحربي،\\n\\nيرجى إرسال العقد الموقّع إلى sami.fahad05361@example.com قبل الخميس.\"\n    print(request.restore(reply))",
-          "javascript": "import { Hami } from \"@najdresearch/hami\";\n\nconst pii = await Hami.load({\n  spoofConfig: { pools: {\n    PERSON: [\"عمر الحربي\"],\n    EMAIL: [\"sami.fahad05361@example.com\"]\n  }}\n});\nconst prompt = \"اكتب رسالة إلى خالد العتيبي ليُرسل العقد الموقّع إلى hr@company.com قبل الخميس.\";\nconst request = pii.prepare(prompt, \"spoof\");\ntry {\n  const reply = \"عزيزي عمر الحربي،\\n\\nيرجى إرسال العقد الموقّع إلى sami.fahad05361@example.com قبل الخميس.\";\n  console.log(request.restore(reply));\n} finally {\n  request.close();\n}",
           "output": "عزيزي خالد العتيبي،\n\nيرجى إرسال العقد الموقّع إلى hr@company.com قبل الخميس."
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "lang": "en",
+      "prompt": "Email Khalid Alotaibi at hr@company.com.",
+      "values": [
+        [
+          "PERSON",
+          "Khalid Alotaibi",
+          "Alice Collins"
+        ],
+        [
+          "EMAIL",
+          "hr@company.com",
+          "omar.rashid18533@example.com"
+        ]
+      ],
+      "steps": {
+        "detect": {
+          "python": "from hami import Hami\n\nhami = Hami()\ntext = \"Email Khalid Alotaibi at hr@company.com.\"\nfor hit in hami.detect(text):\n    print(hit[\"type\"], hit[\"text\"])",
+          "javascript": "import { Hami } from \"@najdresearch/hami\";\n\nconst hami = await Hami.load();\nconst text = \"Email Khalid Alotaibi at hr@company.com.\";\nfor (const hit of hami.detect(text)) {\n  console.log(hit.type, hit.text);\n}\nhami.close();",
+          "output": "PERSON Khalid Alotaibi\nEMAIL hr@company.com"
         },
         "mask": {
-          "python": "from hami import Hami\n\npii = Hami()\nprompt = \"اكتب رسالة إلى خالد العتيبي ليُرسل العقد الموقّع إلى hr@company.com قبل الخميس.\"\nprint(pii.mask(prompt))",
-          "javascript": "import { Hami } from \"@najdresearch/hami\";\n\nconst pii = await Hami.load();\nconst prompt = \"اكتب رسالة إلى خالد العتيبي ليُرسل العقد الموقّع إلى hr@company.com قبل الخميس.\";\nconsole.log(pii.mask(prompt));",
-          "output": "اكتب رسالة إلى [PERSON] ليُرسل العقد الموقّع إلى [EMAIL] قبل الخميس."
+          "python": "from hami import Hami\n\nhami = Hami()\ntext = \"Email Khalid Alotaibi at hr@company.com.\"\nprint(hami.mask(text))",
+          "javascript": "import { Hami } from \"@najdresearch/hami\";\n\nconst hami = await Hami.load();\nconst text = \"Email Khalid Alotaibi at hr@company.com.\";\nconsole.log(hami.mask(text));\nhami.close();",
+          "output": "Email [PERSON] at [EMAIL]."
+        },
+        "replace": {
+          "python": "from hami import Hami\n\nhami = Hami()\ntext = \"Email Khalid Alotaibi at hr@company.com.\"\nwith hami.replace(text) as request:\n    print(request.text)",
+          "javascript": "import { Hami } from \"@najdresearch/hami\";\n\nconst hami = await Hami.load();\nconst text = \"Email Khalid Alotaibi at hr@company.com.\";\nconst request = hami.replace(text);\ntry {\n  console.log(request.text);\n} finally {\n  request.close();\n}\nhami.close();",
+          "output": "Email Alice Collins at omar.rashid18533@example.com."
+        },
+        "restore": {
+          "python": "from hami import Hami\n\nhami = Hami()\ntext = \"Email Khalid Alotaibi at hr@company.com.\"\nwith hami.replace(text) as request:\n    reply = request.text.replace(\"Email \", \"Please contact \")\n    print(request.restore(reply))",
+          "javascript": "import { Hami } from \"@najdresearch/hami\";\n\nconst hami = await Hami.load();\nconst text = \"Email Khalid Alotaibi at hr@company.com.\";\nconst request = hami.replace(text);\ntry {\n  const reply = request.text.replace(\"Email \", \"Please contact \");\n  console.log(request.restore(reply));\n} finally {\n  request.close();\n}\nhami.close();",
+          "output": "Please contact Khalid Alotaibi at hr@company.com."
+        }
+      }
+    },
+    {
+      "lang": "ar",
+      "prompt": "راسل خالد العتيبي على hr@company.com.",
+      "values": [
+        [
+          "PERSON",
+          "خالد العتيبي",
+          "دانيال هايز"
+        ],
+        [
+          "EMAIL",
+          "hr@company.com",
+          "lina.hamad30750@example.com"
+        ]
+      ],
+      "steps": {
+        "detect": {
+          "python": "from hami import Hami\n\nhami = Hami()\ntext = \"راسل خالد العتيبي على hr@company.com.\"\nfor hit in hami.detect(text):\n    print(hit[\"type\"], hit[\"text\"])",
+          "javascript": "import { Hami } from \"@najdresearch/hami\";\n\nconst hami = await Hami.load();\nconst text = \"راسل خالد العتيبي على hr@company.com.\";\nfor (const hit of hami.detect(text)) {\n  console.log(hit.type, hit.text);\n}\nhami.close();",
+          "output": "PERSON خالد العتيبي\nEMAIL hr@company.com"
+        },
+        "mask": {
+          "python": "from hami import Hami\n\nhami = Hami()\ntext = \"راسل خالد العتيبي على hr@company.com.\"\nprint(hami.mask(text))",
+          "javascript": "import { Hami } from \"@najdresearch/hami\";\n\nconst hami = await Hami.load();\nconst text = \"راسل خالد العتيبي على hr@company.com.\";\nconsole.log(hami.mask(text));\nhami.close();",
+          "output": "راسل [PERSON] على [EMAIL]."
+        },
+        "replace": {
+          "python": "from hami import Hami\n\nhami = Hami()\ntext = \"راسل خالد العتيبي على hr@company.com.\"\nwith hami.replace(text) as request:\n    print(request.text)",
+          "javascript": "import { Hami } from \"@najdresearch/hami\";\n\nconst hami = await Hami.load();\nconst text = \"راسل خالد العتيبي على hr@company.com.\";\nconst request = hami.replace(text);\ntry {\n  console.log(request.text);\n} finally {\n  request.close();\n}\nhami.close();",
+          "output": "راسل دانيال هايز على lina.hamad30750@example.com."
+        },
+        "restore": {
+          "python": "from hami import Hami\n\nhami = Hami()\ntext = \"راسل خالد العتيبي على hr@company.com.\"\nwith hami.replace(text) as request:\n    reply = request.text.replace(\"راسل \", \"سأتواصل مع \")\n    print(request.restore(reply))",
+          "javascript": "import { Hami } from \"@najdresearch/hami\";\n\nconst hami = await Hami.load();\nconst text = \"راسل خالد العتيبي على hr@company.com.\";\nconst request = hami.replace(text);\ntry {\n  const reply = request.text.replace(\"راسل \", \"سأتواصل مع \");\n  console.log(request.restore(reply));\n} finally {\n  request.close();\n}\nhami.close();",
+          "output": "سأتواصل مع خالد العتيبي على hr@company.com."
         }
       }
     }

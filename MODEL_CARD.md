@@ -13,40 +13,71 @@ These are internal **development** measurements on 14,786 message occurrences. A
 
 Maximum Protection can mask harmless text. Its union uses raw detector outputs, so the mixed-language name expansion in Balanced can occasionally cover a span that Maximum Protection misses. Neither mode guarantees complete removal.
 
-## Python
+## Replace and restore with the SDK
 
-Install the [bundled wheel](https://huggingface.co/najdresearch/hami/resolve/main/distribution/najd_hami-1.2.0-py3-none-any.whl) with `python -m pip install ./najd_hami-1.2.0-py3-none-any.whl` or use `python -m pip install najd-hami==1.2.0`.
+The SDK includes its detector. Use `detect` to find personal details, `mask` for permanent labels and `replace` when you need to restore a reply.
+
+### Python
+
+```sh
+python -m pip install najd-hami
+```
 
 ```python
 from hami import Hami
 
-balanced = Hami()
-maximum = Hami(mode="maximum_protection")
-text = "تواصل مع حمد"
-print(balanced.detect(text))
-print(maximum.mask(text))
-with maximum.prepare("Email ada@example.org", mode="spoof") as request:
-    reply = request.text  # Replace with the actual provider response.
+hami = Hami()
+text = "Email Khalid Alotaibi at hr@company.com."
+
+print([hit["type"] for hit in hami.detect(text)])
+print(hami.mask(text))
+
+with hami.replace(text) as request:
+    print(request.text)
+    reply = request.text.replace("Email ", "Please contact ")
     print(request.restore(reply))
 ```
 
-## Node.js
+### Node.js
 
-Use Node.js 20.6 or later. Run `npm install @najdresearch/hami@2027.1.1` or install the [SDK archive](https://huggingface.co/najdresearch/hami/resolve/main/distribution/najdresearch-hami-2027.1.1.tgz) with `npm install ./najdresearch-hami-2027.1.1.tgz`.
+Save the example as `demo.mjs` and run it with `node demo.mjs`.
 
-```js
-import { Hami } from "@najdresearch/hami";
-const balanced = await Hami.load();
-const maximum = await Hami.load({ mode: "maximum_protection" });
-console.log(balanced.mask("Email ada@example.org"));
-console.log(maximum.mask("تواصل مع حمد"));
-balanced.close();
-maximum.close();
+```sh
+npm install @najdresearch/hami
 ```
 
-## Gate
+```javascript
+import { Hami } from "@najdresearch/hami";
 
-[Hami Gate](https://github.com/najdresearch/hami) accepts OpenAI-compatible text requests. Configure the process with `HAMI_MODE=balanced` or `HAMI_MODE=maximum_protection`. Set the client base URL to `http://127.0.0.1:8769/v1` for a local Gate. The request's model field still selects the upstream LLM. The [Gate source archive](https://huggingface.co/najdresearch/hami/resolve/main/distribution/hami-gate-1.2.0.tar.gz) includes build instructions and offline tests. Place the Python wheel next to its Dockerfile.
+const hami = await Hami.load();
+const text = "Email Khalid Alotaibi at hr@company.com.";
+
+console.log(hami.detect(text).map(hit => hit.type));
+console.log(hami.mask(text));
+
+const request = hami.replace(text);
+try {
+  console.log(request.text);
+  const reply = request.text.replace("Email ", "Please contact ");
+  console.log(request.restore(reply));
+} finally {
+  request.close();
+  hami.close();
+}
+```
+
+Hami generates the aliases automatically. The example simulates a reply using those same aliases. Only the original request can restore its mapping.
+
+| Step | Example result |
+| --- | --- |
+| Detect | `PERSON`, `EMAIL` |
+| Mask | Email [PERSON] at [EMAIL]. |
+| Replace | Email Alice Collins at omar.rashid18533@example.com. |
+| Restore | Please contact Khalid Alotaibi at hr@company.com. |
+
+Your aliases may differ. Review `request.text` before sharing it. Keep the mapping private and check the restored reply for missing or edited aliases.
+
+See [Advanced configuration](https://docs.najdresearch.com/hami/configuration/) for extensions, custom models and alias settings.
 
 ## Runtime and limits
 

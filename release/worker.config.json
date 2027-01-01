@@ -1,0 +1,13 @@
+{
+  "name": "najdresearch-docs",
+  "compatibilityDate": "2026-12-17",
+  "domains": [
+    "docs.najdresearch.com"
+  ],
+  "workersDev": false,
+  "previewUrls": false,
+  "assets": {
+    "htmlHandling": "force-trailing-slash",
+    "notFoundHandling": "404-page"
+  }
+}

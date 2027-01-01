@@ -1,0 +1,170 @@
+/* @najdresearch/design 0.2.0 · generated, edit design/src */
+:root {
+  --nr-color-paper: #faf9f4;
+  --nr-color-sheet: #ffffff;
+  --nr-color-sand: #f0ead9;
+  --nr-color-ink: #11251e;
+  --nr-color-night: #0e1c17;
+  --nr-color-forest: #112f25;
+  --nr-color-deep: #19382e;
+  --nr-color-palm: #006346;
+  --nr-color-pine: #004932;
+  --nr-color-mint: #98e8b6;
+  --nr-color-mist: #e2f0e6;
+  --nr-color-clay: #983f1d;
+  --nr-color-gold: #ffd18e;
+  --nr-color-wheat: #f7e6d4;
+  --nr-color-umber: #49351f;
+  --nr-color-slate: #4b5d55;
+  --nr-color-silk: #c2d2c8;
+  --nr-color-rule: #cdd7cf;
+  --nr-color-wire: #426055;
+  --nr-font-display: "Newsreader Variable", News, Georgia, serif;
+  --nr-font-body: Arial, Helvetica, sans-serif;
+  --nr-font-mono: "JetBrains Mono Variable", Jet, ui-monospace, monospace;
+  --nr-space-1: 4px;
+  --nr-space-2: 8px;
+  --nr-space-3: 12px;
+  --nr-space-4: 16px;
+  --nr-space-5: 24px;
+  --nr-space-6: 32px;
+  --nr-space-7: 48px;
+  --nr-space-8: 64px;
+  --nr-space-9: 96px;
+  --nr-radius-control: 5px;
+  --nr-radius-panel: 10px;
+  --nr-radius-round: 999px;
+  --nr-type-display: clamp(3.25rem, 6.6vw, 6.25rem);
+  --nr-type-heading: clamp(2.25rem, 4.4vw, 4.25rem);
+  --nr-type-body: 1rem;
+  --nr-type-label: 0.75rem;
+  --nr-type-measure: 66ch;
+  --nr-type-tracking: -0.045em;
+  --nr-slide-width: 1280px;
+  --nr-slide-height: 720px;
+  --nr-slide-gutter: 72px;
+  --nr-slide-footer: 125px;
+  --nr-nav-height: 76px;
+  --nr-nav-gap: clamp(1rem, 2vw, 2rem);
+  --nr-nav-logo: 184px;
+  --nr-motion-quick: 160ms;
+}
+:root, [data-nr-theme="paper"] {
+  --nr-surface: var(--nr-color-paper);
+  --nr-panel: var(--nr-color-sheet);
+  --nr-text: var(--nr-color-ink);
+  --nr-muted: var(--nr-color-slate);
+  --nr-line: var(--nr-color-rule);
+  --nr-accent: var(--nr-color-palm);
+  --nr-on-accent: var(--nr-color-sheet);
+  --nr-original: var(--nr-color-palm);
+  --nr-original-bg: var(--nr-color-mist);
+  --nr-alias: var(--nr-color-clay);
+  --nr-alias-bg: var(--nr-color-wheat);
+  --nr-warning: var(--nr-color-clay);
+  --nr-focus: var(--nr-color-palm);
+}
+[data-nr-theme="ink"] {
+  --nr-surface: var(--nr-color-night);
+  --nr-panel: var(--nr-color-forest);
+  --nr-text: var(--nr-color-paper);
+  --nr-muted: var(--nr-color-silk);
+  --nr-line: var(--nr-color-wire);
+  --nr-accent: var(--nr-color-mint);
+  --nr-on-accent: var(--nr-color-night);
+  --nr-original: var(--nr-color-mint);
+  --nr-original-bg: var(--nr-color-deep);
+  --nr-alias: var(--nr-color-gold);
+  --nr-alias-bg: var(--nr-color-umber);
+  --nr-warning: var(--nr-color-gold);
+  --nr-focus: var(--nr-color-mint);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--nr-surface);
+  color: var(--nr-text);
+  font: 14px/1.55 var(--nr-font-body);
+}
+header {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 17px 20px;
+  border-bottom: 1px solid var(--nr-line);
+}
+h1,
+h2 {
+  font: normal 30px var(--nr-font-display);
+  margin: 0;
+}
+h2 {
+  margin-top: 2em;
+}
+h3 {
+  font: 600 var(--nr-type-label) var(--nr-font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--nr-muted);
+}
+main {
+  padding: 0 20px;
+}
+button {
+  font: inherit;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+button:hover {
+  text-decoration: underline;
+}
+#clear {
+  margin-left: auto;
+}
+#state {
+  color: var(--nr-accent);
+  font-weight: 600;
+}
+section {
+  padding: 8px 0 20px;
+  border-top: 1px solid var(--nr-line);
+}
+section div {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+mark {
+  background: var(--nr-original-bg);
+  border-bottom: 1px solid currentColor;
+  color: var(--nr-original);
+  border-radius: 3px;
+}
+#copy {
+  margin-top: 20px;
+  padding: 11px 15px;
+  background: var(--nr-accent);
+  color: var(--nr-on-accent);
+  border-radius: var(--nr-radius-control);
+  width: 100%;
+  font-weight: 600;
+}
+#hint {
+  font-size: 12px;
+  color: var(--nr-muted);
+  margin-top: 24px;
+}
+#sent mark {
+  color: var(--nr-alias);
+  background: var(--nr-alias-bg);
+  border-bottom-style: dashed;
+}
+button:focus-visible {
+  outline: 2px solid var(--nr-focus);
+  outline-offset: 3px;
+}
+header img{display:block;height:auto}

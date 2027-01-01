@@ -8,3 +8,4 @@ src/*.woff2
 src/OFL.txt
 /build/
 src/model/
+/release/gate/*.whl

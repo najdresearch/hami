@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Hami · Private view</title>
+    <link rel="stylesheet" href="fonts.css" />
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <header>
+      <h1><img src="lockup.svg" width="108" alt="Hami" /></h1>
+      <button id="clear">Clear</button>
+    </header>
+    <main>
+      <p id="state" role="status">Connecting…</p>
+      <div id="empty">
+        <h2>Paste as usual.</h2>
+        <p>
+          Hami swaps detected details for aliases before inserting your text.
+          Review the draft, then send it yourself.
+        </p>
+        <p>Only pasted text is checked. Detection can miss details.</p>
+      </div>
+      <section hidden id="draft">
+        <h3>Protected paste</h3>
+        <div dir="auto" id="sent"></div>
+      </section>
+      <section hidden id="result">
+        <h3>Private view</h3>
+        <div id="reply" dir="auto"></div>
+        <button id="copy">Copy restored text</button>
+      </section>
+      <p id="hint">
+        Select text on the page and copy to restore matching aliases. Original
+        values stay out of the page. Pasting into another protected field spoofs
+        them again.
+      </p>
+    </main>
+    <script src="panel.js"></script>
+  </body>
+</html>

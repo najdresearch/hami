@@ -1,0 +1,3 @@
+cryptography==46.0.5
+tokenizers==0.22.2
+wasmtime>=51,<52

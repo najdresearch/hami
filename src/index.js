@@ -7,7 +7,11 @@ import wawoff2 from "wawoff2";
 import { Engine } from "./engine.js";
 import { large } from "./large.js";
 export const fontURL = new URL("./HamiSans.woff2", import.meta.url);
+import { Packs } from "./packs.js";
+import { loadProtection, resolveExtensions, privacyDetector } from "./protection/index.js";
 export class Hami extends Engine {
+  replace(text) { return this.prepare(text, "spoof"); }
+  protect(text) { return new Packs().protect(text, { pii: this }); }
   #batch;
   #model;
   #closed = false;
@@ -34,7 +38,21 @@ export class Hami extends Engine {
     return this.#batch ? this.#batch(texts).map((hits,i)=>this.refine(texts[i],hits)) : texts.map((t) => this.detect(t));
   }
   static async load(options = {}) {
-    if (options.model === undefined) options = { ...options, model: "hami" };
+    options = resolveExtensions(options);
+    const selected = options.model === undefined ? "pii" : options.model;
+    if (!["pii", "sans", "hami", "large"].includes(selected))
+      return loadProtection(opts => this.load(opts), options);
+    if (options[privacyDetector]) {
+      const { [privacyDetector]: detect, model, ...config } = options;
+      if (Object.keys(config).some(k => !["companyNames","companyDict","spoofConfig"].includes(k)))
+        throw Error("Custom privacy detectors configure their own options");
+      const engine = await this.load({ ...config, model: "sans" });
+      engine.#model = { detect, close() {} };
+      return engine;
+    }
+    if ("classifiers" in options || "thresholds" in options)
+      throw Error("Classifier configuration requires a selected classifier");
+    if (options.model === undefined || options.model === "pii") options = { ...options, model: "hami" };
     if (options.model === "hami") {
       if (options.profile !== undefined) {
         const {profile, ...base} = options;
