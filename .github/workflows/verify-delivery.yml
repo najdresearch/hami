@@ -1,5 +1,11 @@
 name: Verify Hami delivery credentials
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      chrome:
+        description: Also verify Chrome Web Store access
+        type: boolean
+        default: false
 permissions: {}
 jobs:
   providers:
@@ -56,7 +62,7 @@ jobs:
                   print('Authenticated and read website commit and workflow. No dispatch attempted.')
           PY
   chrome:
-    if: github.repository == 'najdresearch/hami' && github.ref == 'refs/heads/main'
+    if: inputs.chrome && github.repository == 'najdresearch/hami' && github.ref == 'refs/heads/main'
     environment: delivery
     permissions: {id-token: write}
     runs-on: ubuntu-24.04
