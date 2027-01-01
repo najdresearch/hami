@@ -8,7 +8,7 @@ import sys
 ROOT = "repos/najdresearch/hami/environments/"
 REQUIRED = {
     "delivery": {
-        "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "HF_TOKEN",
+        "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN",
         "DOCS_READ_TOKEN", "RELEASE_REPO_TOKEN",
     },
 }

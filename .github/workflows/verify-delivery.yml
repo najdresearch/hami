@@ -16,12 +16,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        provider: [docs, website, model]
+        provider: [docs, website]
     steps:
       - name: Read provider metadata only
         env:
           PROVIDER: ${{ matrix.provider }}
-          KEY: ${{ secrets[fromJSON('{"docs":"DOCS_READ_TOKEN","website":"RELEASE_REPO_TOKEN","model":"HF_TOKEN"}')[matrix.provider]] }}
+          KEY: ${{ secrets[fromJSON('{"docs":"DOCS_READ_TOKEN","website":"RELEASE_REPO_TOKEN"}')[matrix.provider]] }}
         run: |
           python3 - <<'PY'
           import json, os, urllib.request as http
@@ -36,30 +36,18 @@ jobs:
               with http.build_opener(Strict).open(req, timeout=20) as res:
                   return json.load(res)
           provider = os.environ['PROVIDER']
-          if provider == 'model':
-              base = 'https://huggingface.co/api/'
-              auth = get(base+'whoami-v2')['auth']['accessToken']
-              if auth['role'] != 'fineGrained':
-                  raise SystemExit('Expected a fine-grained token')
-              repo = 'najdresearch/hami-pii'
-              model = get(base+'models/'+repo)
-              assert model['id'] == repo and any(f['rfilename']=='README.md' for f in model['siblings'])
-              grants = auth['fineGrained']['scoped']
-              assert any(g['entity'].get('name') == repo and 'repo.write' in g['permissions'] for g in grants), 'Missing scoped model write grant'
-              print('Verified scoped model grant and card visibility')
+          base = 'https://api.github.com/'
+          assert get(base+'user')['id']
+          if provider == 'docs':
+              repo = base+'repos/najdresearch/docs'
+              assert get(repo)['private']
+              assert get(repo+'/contents/projects.json?ref=main')['type']=='file'
+              print('Verified private docs read access')
           else:
-              base = 'https://api.github.com/'
-              assert get(base+'user')['id']
-              if provider == 'docs':
-                  repo = base+'repos/najdresearch/docs'
-                  assert get(repo)['private']
-                  assert get(repo+'/contents/projects.json?ref=main')['type']=='file'
-                  print('Verified private docs read access')
-              else:
-                  repo = base+'repos/najdresearch/najdresearch.com'
-                  assert get(repo+'/commits/main')['sha']
-                  assert get(repo+'/actions/workflows/deploy.yml')['state']=='active'
-                  print('Authenticated and read website commit and workflow. No dispatch attempted.')
+              repo = base+'repos/najdresearch/najdresearch.com'
+              assert get(repo+'/commits/main')['sha']
+              assert get(repo+'/actions/workflows/deploy.yml')['state']=='active'
+              print('Authenticated and read website commit and workflow. No dispatch attempted.')
           PY
   chrome:
     if: inputs.chrome && github.repository == 'najdresearch/hami' && github.ref == 'refs/heads/main'

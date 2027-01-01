@@ -61,9 +61,11 @@ bash release/gate-test.sh
 
 ## Release Hami
 
-1. Change VERSION once. Use an increasing three-part numeric version with each component below 65536. Review SDK changes and the card in release/hub. Merge the matching website and docs builder changes before dispatch.
+1. Change VERSION once. Use an increasing three-part numeric version with each component below 65536. Review SDK changes. Merge the matching website and docs builder changes before dispatch.
 2. A VERSION change on main rehearses automatically. To repeat it, run **Hami release** from main with an empty confirmation. The build checks the distributions, Docker on AMD64 and ARM64, docs and website source. No release writes run in this mode.
-3. To publish, dispatch the same workflow with the version as confirmation and approve the protected release environment. The workflow publishes tested archives, checks fresh installs, pushes the two tested images under a shared version and latest, and checks public downloads. It updates only the Hub card and checksum, deploys docs and invokes the website Pages workflow. The GitHub release records checksums and archives at the original commit.
+3. To publish, dispatch the same workflow with the version as confirmation and approve the protected release environment. The workflow publishes tested archives, checks fresh installs, pushes the two tested images under a shared version and latest, and checks public downloads. After public install checks pass, it deploys docs and invokes the website Pages workflow. The GitHub release records checksums and archives at the original commit.
+
+Hugging Face model releases are managed separately. Hami releases never update model cards, checksums on the Hub or weights, and require no Hub credentials.
 
 ### Configure once
 
@@ -74,7 +76,7 @@ From the repository root run `python3 release/check-settings.py` with an authent
 - DOCS_READ_TOKEN needs only Contents read on najdresearch/docs in delivery. Deploy keys are disabled. Validate guides in the private repository against the matching Hami commit on review branches. Public source checks use the runner token.
 
 - RELEASE_REPO_TOKEN needs access only to najdresearch.com to read the main commit and dispatch and inspect the website workflow.
-- HF_TOKEN permits writes to najdresearch/hami-pii. CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN deploy najdresearch-docs.
+- CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN deploy najdresearch-docs.
 
 ### Chrome only
 
