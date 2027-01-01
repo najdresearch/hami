@@ -5,6 +5,11 @@ on:
     paths: [VERSION, 'release/**', '.github/workflows/hami-*.yml', 'src/**']
   workflow_dispatch:
     inputs:
+      target:
+        description: Release target
+        type: choice
+        options: [core, chrome]
+        default: core
       confirm:
         description: 'Blank builds and tests only. Enter VERSION to publish from main.'
         type: string
@@ -12,15 +17,13 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: hami-release
+  group: hami-release-${{ inputs.target || 'core' }}
   cancel-in-progress: false
 jobs:
   build:
-    environment: build-assets
-    if: github.repository == 'najdresearch/hami' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/validation/hami-'))
+    if: inputs.target != 'chrome' && github.repository == 'najdresearch/hami' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/validation/hami-'))
     runs-on: ubuntu-24.04
     outputs:
-      sdks: ${{ steps.sdk.outputs.artifact-id }}
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
@@ -43,43 +46,21 @@ jobs:
           python release/stage-python.py
           npm test
           npm run example
-      - name: Test SDK archives independently of browser assets
+      - name: Build and test SDK archives
         run: |
-          mkdir -p build/release
-          cp build/candidate/*.whl build/release/
-          (cd build/candidate/node_modules/@najdresearch/hami && npm pack --ignore-scripts --pack-destination "$GITHUB_WORKSPACE/build/release")
-          (cd build/release && sha256sum *.whl *.tgz > SHA256SUMS)
+          python release/test_core.py
+          python release/bundle.py
           bash release/verify.sh
       - uses: actions/upload-artifact@v4
-        id: sdk
         with: {name: sdks, path: build/release, if-no-files-found: error}
-      - run: mv build/release build/verified
-      - name: Fetch pinned browser engine from the private build bucket
-        env:
-          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: auto
-          AWS_EC2_METADATA_DISABLED: 'true'
-        run: |
-          digest=$(python -c 'from release.bundle import WASM_SHA; print(WASM_SHA)')
-          aws s3api get-object --endpoint-url "https://$ACCOUNT.r2.cloudflarestorage.com" --bucket najd-hami-ci-assets --key "$digest.wasm" build/browser.wasm >/dev/null
-          echo "$digest  build/browser.wasm" | sha256sum -c -
-      - run: HAMI_BROWSER_WASM=build/browser.wasm python release/bundle.py
-      - run: |
-          unzip -q build/release/*.zip -d build/extension
-          node release/check-chrome.mjs build/extension
-          (cd build/release && sha256sum -c ../verified/SHA256SUMS)
-      - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.confirm == steps.version.outputs.version
-        with: {name: packages, path: build/release, if-no-files-found: error}
   images:
     needs: build
-    if: "!cancelled() && needs.build.outputs.sdks != ''"
     uses: ./.github/workflows/hami-gate.yml
   sites:
+    if: inputs.target != 'chrome'
     uses: ./.github/workflows/hami-sites.yml
   verify-npm:
+    if: inputs.target != 'chrome'
     environment: npm
     runs-on: ubuntu-24.04
     permissions:
@@ -109,6 +90,7 @@ jobs:
           JS
 
   verify-python:
+    if: inputs.target != 'chrome'
     runs-on: ubuntu-24.04
     environment: pypi
     permissions: {id-token: write}
@@ -126,7 +108,7 @@ jobs:
           print('PyPI accepted the workflow identity. Token discarded.')
           PYTHON
   configuration:
-    if: github.ref == 'refs/heads/main'
+    if: inputs.target != 'chrome' && github.ref == 'refs/heads/main'
     environment: delivery
     runs-on: ubuntu-24.04
     steps:
@@ -137,20 +119,15 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CWS_PROVIDER: ${{ vars.CWS_PROVIDER }}
-          CWS_SERVICE_ACCOUNT: ${{ vars.CWS_SERVICE_ACCOUNT }}
-          ITEM_ID: ${{ secrets.ITEM_ID }}
-          PUBLISHER_ID: ${{ secrets.PUBLISHER_ID }}
         run: |
           missing=0
-          for name in DOCS_READ_TOKEN RELEASE_REPO_TOKEN HF_TOKEN CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CWS_PROVIDER CWS_SERVICE_ACCOUNT ITEM_ID PUBLISHER_ID; do
+          for name in DOCS_READ_TOKEN RELEASE_REPO_TOKEN HF_TOKEN CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
             if [[ -z "${!name}" ]]; then echo "::error::Missing $name"; missing=1; fi
           done
-          [[ "$ITEM_ID" =~ ^[a-p]{32}$ ]] || missing=1
           exit "$missing"
   approve:
     needs: [build, images, sites, configuration, verify-python, verify-npm]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.confirm != '' && inputs.confirm == needs.build.outputs.version
+    if: inputs.target != 'chrome' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.confirm != '' && inputs.confirm == needs.build.outputs.version
     runs-on: ubuntu-24.04
     environment: release
     steps:
@@ -173,7 +150,7 @@ jobs:
     permissions: {id-token: write}
     steps:
       - uses: actions/download-artifact@v4
-        with: {name: packages}
+        with: {name: sdks}
       - run: sha256sum -c SHA256SUMS && mkdir dist && cp *.whl dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
   npm:
@@ -185,7 +162,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: '24', registry-url: 'https://registry.npmjs.org/'}
       - uses: actions/download-artifact@v4
-        with: {name: packages}
+        with: {name: sdks}
       - run: |
           sha256sum -c SHA256SUMS
           npm publish ./*.tgz --access public --provenance --ignore-scripts --registry=https://registry.npmjs.org/
@@ -233,33 +210,9 @@ jobs:
     uses: ./.github/workflows/public-installs.yml
     with:
       tag: v${{ needs.build.outputs.version }}
-  chrome:
-    permissions: {contents: read, id-token: write}
-    environment: delivery
-    needs: public-check
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: actions/download-artifact@v4
-        with: {name: packages, path: build/release}
-      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77
-        id: auth
-        with:
-          workload_identity_provider: ${{ vars.CWS_PROVIDER }}
-          service_account: ${{ vars.CWS_SERVICE_ACCOUNT }}
-          token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
-          create_credentials_file: false
-          export_environment_variables: false
-      - run: (cd build/release && sha256sum -c SHA256SUMS) && bash release/chrome.sh build/release/*.zip
-        env:
-          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
-          ITEM_ID: ${{ secrets.ITEM_ID }}
-          PUBLISHER_ID: ${{ secrets.PUBLISHER_ID }}
   model-card:
     environment: delivery
-    needs: chrome
+    needs: public-check
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -312,10 +265,17 @@ jobs:
     permissions: {contents: write}
     steps:
       - uses: actions/download-artifact@v4
-        with: {name: packages}
+        with: {name: sdks}
       - env:
           V: ${{ needs.build.outputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum -c SHA256SUMS
-          gh release create "v$V" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes --title "Hami $V" *.whl *.tgz *.zip SHA256SUMS
+          gh release create "v$V" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes --title "Hami $V" *.whl *.tgz SHA256SUMS
+
+  chrome-only:
+    if: github.repository == 'najdresearch/hami' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.target == 'chrome'
+    permissions: {contents: read, id-token: write}
+    uses: ./.github/workflows/chrome.yml
+    with:
+      confirm: ${{ inputs.confirm }}

@@ -46,7 +46,7 @@ Python offsets count Unicode code points. The SDK code is Apache-2.0. The multil
 
 ## Test the selector locally
 
-From a clean checkout, use Node 24 and Python 3.13. Set HAMI_BROWSER_WASM to the approved local browser binary. The staging scripts reuse the SHA-256-verified base distributions and apply the SDK source in this repository. Their older version numbers identify immutable build inputs. The docs project revision is independent.
+From a clean checkout, use Node 24 and Python 3.13. The staging scripts reuse the SHA-256-verified base distributions and apply the SDK source in this repository. Their older version numbers identify immutable build inputs. The docs project revision is independent.
 
 ```sh
 npm ci --ignore-scripts
@@ -55,8 +55,6 @@ python3 release/stage-python.py
 npm test
 npm run example
 python3 release/bundle.py
-unzip -q build/release/*.zip -d build/extension
-node release/check-chrome.mjs build/extension
 bash release/verify.sh
 bash release/gate-test.sh
 ```
@@ -64,22 +62,27 @@ bash release/gate-test.sh
 ## Release Hami
 
 1. Change VERSION once. Use an increasing three-part numeric version with each component below 65536. Review SDK changes and the card in release/hub. Merge the matching website and docs builder changes before dispatch.
-2. A VERSION change on main rehearses automatically. To repeat it, run **Hami release** from main with an empty confirmation. The build checks the distributions, extension, Docker on AMD64 and ARM64, docs and website source. No release writes run in this mode.
-3. To publish, dispatch the same workflow with the version as confirmation and approve the protected release environment. The workflow publishes tested archives, checks fresh installs, pushes the two tested images under a shared version and latest, and checks public downloads. It submits Chrome for review, updates only the Hub card and checksum, deploys docs and invokes the website Pages workflow. The GitHub release records checksums and archives at the original commit.
+2. A VERSION change on main rehearses automatically. To repeat it, run **Hami release** from main with an empty confirmation. The build checks the distributions, Docker on AMD64 and ARM64, docs and website source. No release writes run in this mode.
+3. To publish, dispatch the same workflow with the version as confirmation and approve the protected release environment. The workflow publishes tested archives, checks fresh installs, pushes the two tested images under a shared version and latest, and checks public downloads. It updates only the Hub card and checksum, deploys docs and invokes the website Pages workflow. The GitHub release records checksums and archives at the original commit.
 
 ### Configure once
 
 Protect main, require review for workflow changes and restrict the release and pypi environments to main. Configure trusted publishing for najdresearch/hami on PyPI (hami-delivery.yml, environment pypi) and npm (hami-delivery.yml, environment npm). Both validation jobs exchange a short-lived identity and discard the response without uploading a package. Allow GitHub Actions to write GHCR packages and GitHub releases. Enable both Linux runners.
 
-From the repository root run `python3 release/check-settings.py` with an authenticated administrator CLI to inspect the environment policies and required secret names. The check does not retrieve secret values. Use the main-only delivery environment for production credentials. Validation uses build-assets, which permits main and the reviewed validation branch. Update its branch rule and the npm environment rule when VERSION changes.
+From the repository root run `python3 release/check-settings.py` with an authenticated administrator CLI to inspect the environment policies and required secret names. The check does not retrieve secret values. Use the main-only delivery environment for production credentials. Update the npm environment branch rule when VERSION changes. The default core target needs no Chrome credentials or browser binary.
 
 - DOCS_READ_TOKEN needs only Contents read on najdresearch/docs in delivery. Deploy keys are disabled. Validate guides in the private repository against the matching Hami commit on review branches. Public source checks use the runner token.
 
-- The build-assets environment holds R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and CLOUDFLARE_ACCOUNT_ID. Restrict reads to najd-hami-ci-assets. The key is the SHA-256 in release/bundle.py followed by .wasm. Rotate the bucket credential and docs deployment token before expiry.
 - RELEASE_REPO_TOKEN needs access only to najdresearch.com to read the main commit and dispatch and inspect the website workflow.
-- ITEM_ID and PUBLISHER_ID identify the Chrome Web Store listing and publisher. Set delivery variables CWS_PROVIDER and CWS_SERVICE_ACCOUNT for Google Workload Identity Federation. Restrict trust to this repository, main, the delivery environment and the verification and release workflows. Link the service account in the publisher dashboard. The verification workflow requests a read-only token. Only the approved release requests a short-lived upload and publish token.
 - HF_TOKEN permits writes to najdresearch/hami-pii. CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN deploy najdresearch-docs.
+
+### Chrome only
+
+Select **chrome** in Hami release on main to run the separate extension workflow. Leave confirmation blank for a build only. Submission requires the current VERSION as confirmation and separate release approval. The SDKs, images, sites and GitHub release are skipped. For a local extension build, point HAMI_BROWSER_WASM at the approved binary and run `python3 release/bundle.py --chrome`. The ZIP and checksum go to build/chrome. Use `python3 release/check-settings.py --chrome` for extension settings. The manual credential check skips the store unless explicitly selected.
+
+- The build-assets environment holds R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and CLOUDFLARE_ACCOUNT_ID. Restrict reads to najd-hami-ci-assets. The key is the SHA-256 in release/bundle.py followed by .wasm. Rotate the bucket credential and docs deployment token before expiry.
+- ITEM_ID and PUBLISHER_ID identify the Chrome Web Store listing and publisher. Set delivery variables CWS_PROVIDER and CWS_SERVICE_ACCOUNT for Google Workload Identity Federation. Restrict trust to this repository, main, the delivery environment and the verification and release workflows. Link the service account in the publisher dashboard. The verification workflow requests a read-only token. Only the approved release requests a short-lived upload and publish token.
 
 ### Recovery
 
-Registry writes are independent. Re-run failed jobs on the same run after checking each destination. If a registry accepted an upload before a timeout, compare its checksum against the packages artifact first. Never overwrite an existing version. If a rebuild is necessary, increment VERSION for all targets. For a regression, revert the site deployment and move the Gate latest tag back to the previous approved manifest. Ship a new version for installed clients. Chrome submission is separate from store approval.
+Registry writes are independent. Re-run failed jobs on the same run after checking each destination. If a registry accepted an upload before a timeout, compare its checksum against the sdks artifact first. Never overwrite an existing version. If a rebuild is necessary, increment VERSION for all targets. For a regression, revert the site deployment and move the Gate latest tag back to the previous approved manifest. Ship a new version for installed clients. Chrome submission is separate from store approval.
