@@ -8,7 +8,7 @@ ROOT = "repos/najdresearch/hami/environments/"
 REQUIRED = {
     "delivery": {
         "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "HF_TOKEN",
-        "ITEM_ID", "PUBLISHER_ID", "CLIENT_ID", "CLIENT_SECRET", "REFRESH_TOKEN",
+        "ITEM_ID", "PUBLISHER_ID",
         "DOCS_READ_TOKEN", "RELEASE_REPO_TOKEN",
     },
     "build-assets": {"CLOUDFLARE_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"},
@@ -43,6 +43,10 @@ def main():
             missing = sorted(REQUIRED[name] - supplied)
             if missing:
                 errors.append(f"{name}: missing {', '.join(missing)}")
+    variables = {v["name"] for v in inspect("delivery/variables")["variables"]}
+    for key in ("CWS_PROVIDER", "CWS_SERVICE_ACCOUNT"):
+        if key not in variables:
+            errors.append(f"delivery: missing variable {key}")
     for error in errors:
         print(error)
     if not errors:

@@ -77,7 +77,7 @@ From the repository root run `python3 release/check-settings.py` with an authent
 
 - The build-assets environment holds R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and CLOUDFLARE_ACCOUNT_ID. Restrict reads to najd-hami-ci-assets. The key is the SHA-256 in release/bundle.py followed by .wasm. Rotate the bucket credential and docs deployment token before expiry.
 - RELEASE_REPO_TOKEN needs access only to najdresearch.com to read the main commit and dispatch and inspect the website workflow.
-- CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN, ITEM_ID and PUBLISHER_ID identify the existing Chrome Web Store listing and publisher.
+- ITEM_ID and PUBLISHER_ID identify the Chrome Web Store listing and publisher. Set delivery variables CWS_PROVIDER and CWS_SERVICE_ACCOUNT for Google Workload Identity Federation. Restrict trust to this repository, main, the delivery environment and the verification and release workflows. Link the service account in the publisher dashboard. The verification workflow requests a read-only token. Only the approved release requests a short-lived upload and publish token.
 - HF_TOKEN permits writes to najdresearch/hami-pii. CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN deploy najdresearch-docs.
 
 ### Recovery

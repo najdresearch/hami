@@ -137,14 +137,13 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLIENT_ID: ${{ secrets.CLIENT_ID }}
-          CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
-          REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
+          CWS_PROVIDER: ${{ vars.CWS_PROVIDER }}
+          CWS_SERVICE_ACCOUNT: ${{ vars.CWS_SERVICE_ACCOUNT }}
           ITEM_ID: ${{ secrets.ITEM_ID }}
           PUBLISHER_ID: ${{ secrets.PUBLISHER_ID }}
         run: |
           missing=0
-          for name in DOCS_READ_TOKEN RELEASE_REPO_TOKEN HF_TOKEN CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLIENT_ID CLIENT_SECRET REFRESH_TOKEN ITEM_ID PUBLISHER_ID; do
+          for name in DOCS_READ_TOKEN RELEASE_REPO_TOKEN HF_TOKEN CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CWS_PROVIDER CWS_SERVICE_ACCOUNT ITEM_ID PUBLISHER_ID; do
             if [[ -z "${!name}" ]]; then echo "::error::Missing $name"; missing=1; fi
           done
           [[ "$ITEM_ID" =~ ^[a-p]{32}$ ]] || missing=1
@@ -235,6 +234,7 @@ jobs:
     with:
       tag: v${{ needs.build.outputs.version }}
   chrome:
+    permissions: {contents: read, id-token: write}
     environment: delivery
     needs: public-check
     runs-on: ubuntu-24.04
@@ -243,11 +243,18 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/download-artifact@v4
         with: {name: packages, path: build/release}
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77
+        id: auth
+        with:
+          workload_identity_provider: ${{ vars.CWS_PROVIDER }}
+          service_account: ${{ vars.CWS_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+          create_credentials_file: false
+          export_environment_variables: false
       - run: (cd build/release && sha256sum -c SHA256SUMS) && bash release/chrome.sh build/release/*.zip
         env:
-          CLIENT_ID: ${{ secrets.CLIENT_ID }}
-          CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
-          REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
           ITEM_ID: ${{ secrets.ITEM_ID }}
           PUBLISHER_ID: ${{ secrets.PUBLISHER_ID }}
   model-card:
