@@ -1,0 +1,56 @@
+{
+  "manifest_version": 3,
+  "name": "Hami Extension",
+  "version": "0.0.0",
+  "minimum_chrome_version": "116",
+  "description": "Spoof detected personal information before pasting. Inspect restored replies privately and copy original values.",
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_title": "Hami \u00b7 Private view"
+  },
+  "permissions": [
+    "sidePanel",
+    "clipboardWrite"
+  ],
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*/*",
+        "http://*/*"
+      ],
+      "all_frames": true,
+      "run_at": "document_start",
+      "js": [
+        "paste.js"
+      ],
+      "css": [
+        "paste.css"
+      ]
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "matches": [
+        "https://*/*",
+        "http://*/*"
+      ],
+      "resources": [
+        "session.js"
+      ]
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'"
+  }
+}

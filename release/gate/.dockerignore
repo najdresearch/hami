@@ -1,0 +1,8 @@
+*
+!LICENSE
+!NOTICE
+!requirements.txt
+!najd_hami-*-py3-none-any.whl
+!gateway/
+!gateway/*.py
+gateway/__pycache__/

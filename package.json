@@ -10,7 +10,8 @@
     "@najdresearch/hami": "2027.1.1"
   },
   "scripts": {
+    "pretest": "node release/stage-node.mjs",
     "test": "node --test test/*.test.js",
-    "example": "node examples/round-trip.js"
+    "example": "node release/stage-node.mjs && node build/candidate/round-trip.mjs"
   }
 }

@@ -1,46 +1,277 @@
-name: Publish Hami Python SDK
+name: Hami release
 on:
+  push:
+    branches: [main, 'validation/hami-*']
+    paths: [VERSION, 'release/**', '.github/workflows/hami-*.yml', 'src/**']
   workflow_dispatch:
-permissions: {}
+    inputs:
+      confirm:
+        description: 'Blank builds and tests only. Enter VERSION to publish from main.'
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: hami-release
+  cancel-in-progress: false
 jobs:
   build:
-    if: github.repository == 'najdresearch/hami' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
+    if: github.repository == 'najdresearch/hami' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/validation/hami-'))
+    runs-on: ubuntu-24.04
+    outputs:
+      sdks: ${{ steps.sdk.outputs.artifact-id }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-      - name: Verify the release wheel and both detector modes
+        with: {persist-credentials: false}
+      - id: version
+        env:
+          CONFIRM: ${{ inputs.confirm }}
         run: |
-          set -euo pipefail
-          mkdir -p build/dist
-          wheel=build/dist/najd_hami-1.2.0-py3-none-any.whl
-          curl -fsSL --retry 3 'https://huggingface.co/najdresearch/hami/resolve/6c9d7a1c6b50e4e1a7425eae8c378637e5c3a154/distribution/najd_hami-1.2.0-py3-none-any.whl' -o "$wheel"
-          echo "8f1af60b770a9d3228d609d29a47f93c7e1b8667b8b56d30a1a49f82c83c7867  $wheel" | sha256sum -c -
-          python -m pip install --only-binary=:all: "$wheel"
-          python -m pip check
-          python -I release/smoke.py
-          python -I test/public/python_sdk.py 1.2.0
+          v=$(cat VERSION)
+          [[ "$v" =~ ^[1-9][0-9]{0,4}\.[0-9]{1,5}\.[0-9]{1,5}$ ]]
+          [[ -z "$CONFIRM" || "$CONFIRM" == "$v" ]]
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - run: |
+          npm ci --ignore-scripts
+          python release/build.py build
+          python release/stage-python.py
+          npm test
+          npm run example
+      - name: Test SDK archives independently of browser assets
+        run: |
+          mkdir -p build/release
+          cp build/candidate/*.whl build/release/
+          (cd build/candidate/node_modules/@najdresearch/hami && npm pack --ignore-scripts --pack-destination "$GITHUB_WORKSPACE/build/release")
+          (cd build/release && sha256sum *.whl *.tgz > SHA256SUMS)
+          bash release/verify.sh
       - uses: actions/upload-artifact@v4
-        with:
-          name: python-wheel
-          path: build/dist/*.whl
-          if-no-files-found: error
-  publish:
+        id: sdk
+        with: {name: sdks, path: build/release, if-no-files-found: error}
+      - run: mv build/release build/verified
+      - run: python release/bundle.py
+        env:
+          HAMI_BROWSER_WASM_URL: ${{ secrets.HAMI_BROWSER_WASM_URL }}
+      - run: |
+          unzip -q build/release/*.zip -d build/extension
+          node release/check-chrome.mjs build/extension
+          (cd build/release && sha256sum -c ../verified/SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with: {name: packages, path: build/release, if-no-files-found: error}
+  images:
     needs: build
-    runs-on: ubuntu-latest
+    if: "!cancelled() && needs.build.outputs.sdks != ''"
+    uses: ./.github/workflows/hami-gate.yml
+  sites:
+    uses: ./.github/workflows/hami-sites.yml
+    secrets:
+      token: ${{ secrets.RELEASE_REPO_TOKEN }}
+  verify-npm:
+    uses: ./.github/workflows/hami-npm.yml
+    permissions: {contents: read, id-token: write}
+  verify-python:
+    runs-on: ubuntu-24.04
     environment: pypi
-    permissions:
-      id-token: write
+    permissions: {id-token: write}
+    steps:
+      - name: Verify PyPI trusted publishing without uploading a file
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, urllib.request as http
+          endpoint=os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']+'&audience=pypi'
+          req=http.Request(endpoint,headers={'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
+          identity=json.load(http.urlopen(req,timeout=20))['value']
+          req=http.Request('https://pypi.org/_/oidc/mint-token',data=json.dumps({'token':identity}).encode(),headers={'Content-Type':'application/json'})
+          if not json.load(http.urlopen(req,timeout=20)).get('token'):
+              raise SystemExit('No token issued')
+          print('PyPI accepted the workflow identity. Token discarded.')
+          PYTHON
+  configuration:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check CI inputs by name only
+        env:
+          HAMI_BROWSER_WASM_URL: ${{ secrets.HAMI_BROWSER_WASM_URL }}
+          RELEASE_REPO_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLIENT_ID: ${{ secrets.CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
+          ITEM_ID: ${{ secrets.ITEM_ID }}
+          PUBLISHER_ID: ${{ secrets.PUBLISHER_ID }}
+        run: |
+          missing=0
+          for name in HAMI_BROWSER_WASM_URL RELEASE_REPO_TOKEN HF_TOKEN CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLIENT_ID CLIENT_SECRET REFRESH_TOKEN ITEM_ID PUBLISHER_ID; do
+            if [[ -z "${!name}" ]]; then echo "::error::Missing $name"; missing=1; fi
+          done
+          exit "$missing"
+  approve:
+    needs: [build, images, sites, configuration, verify-python, verify-npm]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.confirm != '' && inputs.confirm == needs.build.outputs.version
+    runs-on: ubuntu-24.04
+    environment: release
+    steps:
+      - name: Check publishing configuration before registry writes
+        env:
+          V: ${{ needs.build.outputs.version }}
+          HUB: ${{ secrets.HF_TOKEN }}
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLIENT: ${{ secrets.CLIENT_ID }}
+          KEY: ${{ secrets.CLIENT_SECRET }}
+          REFRESH: ${{ secrets.REFRESH_TOKEN }}
+          ITEM: ${{ secrets.ITEM_ID }}
+          PUBLISHER: ${{ secrets.PUBLISHER_ID }}
+          REPO: ${{ secrets.RELEASE_REPO_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for key in HUB CF ACCOUNT CLIENT KEY REFRESH ITEM PUBLISHER REPO; do
+            [[ -n "${!key}" ]] || { echo "Missing $key"; exit 1; }
+          done
+          [[ "$ITEM" =~ ^[a-p]{32}$ ]]
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "$GITHUB_SHA"
+          for url in "https://pypi.org/pypi/najd-hami/$V/json" "https://registry.npmjs.org/@najdresearch%2fhami/$V"; do
+            status=$(curl -sS --retry 3 --max-time 30 -o /dev/null -w '%{http_code}' "$url")
+            [[ "$status" == 404 ]] || { echo "Expected unused version $V at $url, received $status"; exit 1; }
+          done
+          gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --paginate --jq '.[].name' > tags.txt
+          if grep -Fxq "v$V" tags.txt; then exit 1; fi
+  pypi:
+    needs: approve
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions: {id-token: write}
     steps:
       - uses: actions/download-artifact@v4
-        with:
-          name: python-wheel
-          path: dist
-      - name: Publish to PyPI via OIDC
-        uses: pypa/gh-action-pypi-publish@release/v1
+        with: {name: packages}
+      - run: sha256sum -c SHA256SUMS && mkdir dist && cp *.whl dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+  npm:
+    needs: approve
+    permissions: {contents: read, id-token: write}
+    uses: ./.github/workflows/hami-npm.yml
+    with: {publish: true}
+  installs:
+    needs: [pypi, npm]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - run: |
+          for attempt in {1..6}; do
+            bash release/verify.sh registry && exit 0
+            sleep 30
+          done
+          exit 1
+  docker:
+    needs: [installs, build]
+    runs-on: ubuntu-24.04
+    permissions: {packages: write, contents: read}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'image-*', merge-multiple: true}
+      - uses: docker/setup-buildx-action@v3
+      - env:
+          V: ${{ needs.build.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          image=ghcr.io/najdresearch/hami-gate
+          for arch in amd64 arm64; do
+            docker load -i "$arch.tar.gz"
+            test "$(docker inspect -f '{{.Architecture}}' hami-gate:$V)" = "$arch"
+            tag="$image:$V-$GITHUB_RUN_ID-$arch"
+            docker tag "hami-gate:$V" "$tag"
+            docker push "$tag"
+          done
+          docker buildx imagetools create -t "$image:$V" -t "$image:latest" "$image:$V-$GITHUB_RUN_ID-amd64" "$image:$V-$GITHUB_RUN_ID-arm64"
+          docker buildx imagetools inspect "$image:$V" --raw | jq -e '[.manifests[].platform.architecture]|sort==["amd64","arm64"]'
+  public-check:
+    needs: [docker, build]
+    uses: ./.github/workflows/public-installs.yml
+    with:
+      tag: v${{ needs.build.outputs.version }}
+  chrome:
+    needs: public-check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with: {name: packages, path: build/release}
+      - run: (cd build/release && sha256sum -c SHA256SUMS) && bash release/chrome.sh build/release/*.zip
+        env:
+          CLIENT_ID: ${{ secrets.CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
+          ITEM_ID: ${{ secrets.ITEM_ID }}
+          PUBLISHER_ID: ${{ secrets.PUBLISHER_ID }}
+  model-card:
+    needs: chrome
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: pip install 'huggingface_hub>=1,<2'
+      - run: python release/update-card.py
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+  docs:
+    needs: model-card
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: docs}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - run: tar xzf docs.tgz && npm install --no-save cf@1.4.0
+      - run: ./node_modules/.bin/cf deploy --prebuilt
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - run: curl -fsSL --retry 5 https://docs.najdresearch.com/hami/configuration/ -o /dev/null
+  website:
+    needs: [docs, sites]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN }}
+          EXPECTED: ${{ needs.sites.outputs.website }}
+        run: |
+          repo=najdresearch/najdresearch.com
+          test "$(gh api repos/$repo/commits/main --jq .sha)" = "$EXPECTED"
+          start=$(date -u +%FT%TZ)
+          gh workflow run deploy.yml --repo "$repo" --ref main -f confirm=najdresearch.com
+          for attempt in {1..30}; do
+            id=$(gh run list --repo "$repo" --workflow deploy.yml --commit "$EXPECTED" --created ">=$start" --event workflow_dispatch --json databaseId --jq '.[0].databaseId // empty')
+            if [[ -n "$id" ]]; then break; fi
+            sleep 5
+          done
+          test -n "$id"
+          gh run watch "$id" --repo "$repo" --exit-status
+          curl -fsSL --retry 5 https://najdresearch.com/hami/ -o site.html
+          grep -q '@najdresearch/hami' site.html
+  release:
+    needs: [website, build]
+    runs-on: ubuntu-24.04
+    permissions: {contents: write}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: packages}
+      - env:
+          V: ${{ needs.build.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release create "v$V" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes --title "Hami $V" *.whl *.tgz *.zip SHA256SUMS

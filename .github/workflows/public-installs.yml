@@ -1,5 +1,8 @@
 name: Verify public Hami installs
 on:
+  workflow_call:
+    inputs:
+      tag: {type: string, required: true}
   release:
     types: [published]
   workflow_dispatch:
@@ -7,7 +10,6 @@ on:
       tag:
         description: Hami release tag
         required: true
-        default: v1.2.0
         type: string
 permissions:
   contents: read
@@ -29,6 +31,11 @@ jobs:
           import re
 
           tag = os.environ["HAMI_RELEASE_TAG"]
+          if re.fullmatch(r"v[1-9][0-9]{3,4}[.][0-9]+[.][0-9]+", tag):
+              with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                  for key in ("tag", "python", "npm"):
+                      print(f"{key}={tag[1:]}", file=output)
+              raise SystemExit(0)
           if tag == "v1.2.0":
               with open(os.environ["GITHUB_OUTPUT"], "a") as output:
                   print("tag=1.2.0", "python=1.2.0", "npm=2027.1.1", sep="\n", file=output)
@@ -105,7 +112,7 @@ jobs:
           image="ghcr.io/najdresearch/hami-gate:$HAMI_RELEASE_TAG"
           docker pull "$image"
           modes=(balanced)
-          if [ "$HAMI_RELEASE_TAG" = 1.2.0 ]; then modes+=(maximum_protection); fi
+          if [[ "$HAMI_RELEASE_TAG" != v* ]]; then modes+=(maximum_protection); fi
           for mode in "${modes[@]}"; do
             docker run --rm --network none --read-only --cap-drop ALL -e "HAMI_MODE=$mode" \
               --volume "$PWD/test/public:/tests:ro" --entrypoint python "$image" -B /tests/gate.py

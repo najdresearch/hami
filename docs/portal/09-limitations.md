@@ -7,7 +7,7 @@ Treat the transformed text as a draft to review. An unusual spelling can slip th
 
 ## Where detection fails
 
-The [standalone research preview](/hami/model/) fully covered **77 of 120** sensitive fictional Arabic dialogues. Only **2 of 18** messages with ambiguous names passed. The detector also flagged 10 of 120 clean dialogues. These small examples lack independent human review.
+The [standalone model](/hami/model/) fully covered **77 of 120** sensitive fictional Arabic dialogues. Only **2 of 18** messages with ambiguous names passed. The detector also flagged 10 of 120 clean dialogues. These small examples lack independent human review.
 
 Against the preceding dialogue checkpoint, 20 development messages gained full coverage and 18 lost it, including 17 in English. This model failed the check for regressions. See [coverage and false alarms](/hami/performance/) for the full comparison.
 

@@ -1,39 +1,83 @@
 # Hami
 
-Install with `python -m pip install najd-hami`. Detection runs locally in Python and WebAssembly. Python offsets count Unicode code points.
+Detect personal information in Arabic and English, replace it with aliases, and restore matching aliases in a reply. Detection runs locally in Python and Node.js.
+
+## Use the bundled PII detector
+
+The SDK includes its detector. Use `detect` to find personal details, `mask` for permanent labels and `replace` when you need to restore a reply.
+
+### Python
+
+```sh
+python -m pip install najd-hami
+```
 
 ```python
 from hami import Hami
 
-model = Hami()  # Balanced
-strict = Hami(mode="maximum_protection")
-text = "تواصل مع alex@example.org"
-print(model.detect(text))
-print(strict.mask(text))
-with model.prepare(text, mode="spoof") as request:
-    reply = request.text  # replace with a provider response
+hami = Hami()
+text = "Email Khalid Alotaibi at hr@company.com."
+
+print([hit["type"] for hit in hami.detect(text)])
+print(hami.mask(text))
+
+with hami.replace(text) as request:
+    print(request.text)
+    reply = request.text.replace("Email ", "Please contact ")
     print(request.restore(reply))
 ```
 
-Balanced routes Arabic and English by script and combines evidence within mixed text. Maximum Protection keeps the union of the two detectors. It usually masks more text, can miss context-specific spans from Balanced, and can increase false alarms. Both can miss private information. Check the output before sending sensitive text. Reuse a detector across requests. Keep each reversible mapping private and scoped to one request. Only unchanged aliases can be reliably restored.
+Hami generates the aliases automatically. The example simulates a reply using those same aliases. Only the original request can restore its mapping.
 
-Use `Hami(model="sans")` to opt into font detection. Keep the SDK mode separate from the per-request substitution choice. SDK code is Apache-2.0. The multilingual weights (`multi.bin`) are separately licensed under CC BY-SA 3.0. Hami Sans is OFL-1.1. See the packaged notices for attribution.
+| Step | Example result |
+| --- | --- |
+| Detect | `PERSON`, `EMAIL` |
+| Mask | Email [PERSON] at [EMAIL]. |
+| Replace | Email Alice Collins at omar.rashid18533@example.com. |
+| Restore | Please contact Khalid Alotaibi at hr@company.com. |
 
+Your aliases may differ. Review `request.text` before sharing it. Keep the mapping private and check the restored reply for missing or edited aliases.
 
-[Node.js SDK](../docs/portal/03-javascript.md) · [Gate](../docs/portal/04-gate.md) · [Model](https://huggingface.co/najdresearch/hami)
+See [Advanced configuration](https://docs.najdresearch.com/hami/configuration/) for extensions, custom models and alias settings.
 
-## npm release automation
+[Python guide](https://docs.najdresearch.com/hami/python/) · [Source](https://github.com/najdresearch/hami)
 
-The [Node SDK workflow](../.github/workflows/hami-npm.yml) uses GitHub OIDC. Keep the trusted publisher on [the scoped package](https://www.npmjs.com/package/@najdresearch/hami/access) set to GitHub Actions, owner `najdresearch`, repository `hami`, filename `hami-npm.yml`, no environment and direct publishing enabled. No saved npm token or separate dist-tag permission is required.
+Python offsets count Unicode code points. The SDK code is Apache-2.0. The multilingual weights (`multi.bin`) are separately licensed under CC BY-SA 3.0. Hami Sans is OFL-1.1. See the packaged notices for attribution.
 
-### Verify without a release
+## Test the selector locally
 
-Run `gh workflow run hami-npm.yml --ref main` in this checkout. A manual run tests the pinned SDK on Node 20, 22 and 24 and checks the GitHub identity exchange with npm. The isolated authentication job discards the short-lived credential. The publish job must be skipped. A successful exchange alone does not test write permission. [npm requires the first successful publication within two days of configuring a new trusted publisher](https://docs.npmjs.com/trusted-publishers/#trusted-publisher-configuration-expiry).
+From a clean checkout, use Node 24 and Python 3.13. Set HAMI_BROWSER_WASM to the approved local browser binary. The staging scripts reuse the SHA-256-verified base distributions and apply the SDK source in this repository. Their older version numbers identify immutable build inputs. The docs project revision is independent.
 
-### Release an SDK
+```sh
+npm ci --ignore-scripts
+python3 release/build.py build
+python3 release/stage-python.py
+npm test
+npm run example
+python3 release/bundle.py
+unzip -q build/release/*.zip -d build/extension
+node release/check-chrome.mjs build/extension
+bash release/verify.sh
+bash release/gate-test.sh
+```
 
-1. Put the approved `najdresearch-hami-<version>.tgz` in the Hami Model repository's `distribution/` directory. Record the exact Hugging Face commit and the archive's SHA-256 digest.
-2. Review the stable version, commit and digest in [npm.json](npm.json). Run `python3 -B release/test_npm_release.py` and `python3 -B release/npm_release.py /path/to/the/archive.tgz`.
-3. **Merging a change to that manifest on main requests public npm publication.** The workflow checks the package identity, repository, digest and version, then runs the SDK tests. It checks the archive and registry again before publishing with provenance. Repeating an already-published, byte-identical release does nothing. A different digest for the same version stops the job.
+## Release Hami
 
-If a release job fails, inspect the registry first. For an eligible missing version, rerun the original push workflow after resolving the failure. The manual verification workflow cannot retry a publication.
+1. Change VERSION once. Use an increasing three-part numeric version with each component below 65536. Review SDK changes and the card in release/hub. Merge the matching website and docs builder changes before dispatch.
+2. A VERSION change on main rehearses automatically. To repeat it, run **Hami release** from main with an empty confirmation. The build checks the distributions, extension, Docker on AMD64 and ARM64, docs and website source. No release writes run in this mode.
+3. To publish, dispatch the same workflow with the version as confirmation and approve the protected release environment. The workflow publishes tested archives, checks fresh installs, pushes the two tested images under a shared version and latest, and checks public downloads. It submits Chrome for review, updates only the Hub card and checksum, deploys docs and invokes the website Pages workflow. The GitHub release records checksums and archives at the original commit.
+
+### Configure once
+
+Protect main, require review for workflow changes and restrict the release and pypi environments to main. Configure trusted publishing for najdresearch/hami on PyPI (hami-delivery.yml, environment pypi) and npm (hami-npm.yml called by hami-delivery.yml, no environment). Verify the caller identity with npm before the first release. Allow GitHub Actions to write GHCR packages and GitHub releases. Enable both Linux runners.
+
+Use scoped Actions secrets available to the jobs that consume them. Do not store these in source.
+
+- HAMI_BROWSER_WASM_URL supplies the HTTPS browser binary checked against release/bundle.py.
+- RELEASE_REPO_TOKEN reads docs, evals, datasets, najd-arena and najdresearch.com and can dispatch and inspect the website deployment workflow.
+- CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN, ITEM_ID and PUBLISHER_ID identify the existing Chrome Web Store listing and publisher.
+- HF_TOKEN permits writes to najdresearch/hami-pii. CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN deploy najdresearch-docs.
+
+### Recovery
+
+Registry writes are independent. Re-run failed jobs on the same run after checking each destination. If a registry accepted an upload before a timeout, compare its checksum against the packages artifact first. Never overwrite an existing version. If a rebuild is necessary, increment VERSION for all targets. For a regression, revert the site deployment and move the Gate latest tag back to the previous approved manifest. Ship a new version for installed clients. Chrome submission is separate from store approval.

@@ -1,36 +1,12 @@
-name: Verify and publish Hami Node SDK
-
+name: Publish tested npm archive
 on:
-  # Dispatch is always a read-only package check.
-  workflow_dispatch:
-  push:
-    branches: [main]
-    paths: [release/npm.json]
-
-permissions: {}
-concurrency:
-  group: hami-npm-publication
-  cancel-in-progress: false
-
+  workflow_call:
+    inputs:
+      publish: {type: boolean, default: false}
+permissions: {contents: read, id-token: write}
 jobs:
-  inspect:
-    if: github.repository == 'najdresearch/hami' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    outputs:
-      publish: ${{ steps.plan.outputs.publish }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - run: python3 -B release/test_npm_release.py
-      - id: plan
-        name: Check archive identity, digest and npm version
-        run: python3 -B release/npm_release.py "$RUNNER_TEMP/sdk.tgz" --check-registry
-
   verify-trust:
-    if: github.repository == 'najdresearch/hami' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    if: "!inputs.publish"
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -58,56 +34,14 @@ jobs:
           console.log("npm accepted the GitHub OIDC identity for @najdresearch/hami. No package writes requested.");
           JS
 
-  test:
-    needs: inspect
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    strategy:
-      matrix:
-        node: [20, 22, 24]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ matrix.node }}
-      - name: Test the pinned SDK in a fresh installation without registry credentials
-        run: |
-          set -euo pipefail
-          scratch=$(mktemp -d)
-          python3 -B release/npm_release.py "$scratch/sdk.tgz"
-          cp test/public/{fixtures.json,node_sdk.mjs} "$scratch"
-          cd "$scratch"
-          echo '{"private":true,"type":"module"}' > package.json
-          npm install --userconfig=/dev/null --ignore-scripts --no-audit --no-fund ./sdk.tgz
-          cp node_modules/@najdresearch/hami/test/model.test.js .
-          node --test model.test.js
-          node node_sdk.mjs
-
   publish:
-    needs: [inspect, test]
-    if: >-
-      github.event_name == 'push' && github.repository == 'najdresearch/hami' &&
-      github.ref == 'refs/heads/main' && needs.inspect.outputs.publish == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
+    if: inputs.publish && github.ref == 'refs/heads/main' && github.repository == 'najdresearch/hami' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - name: Recheck the exact archive and registry immediately before release
-        id: final
-        run: python3 -B release/npm_release.py "$RUNNER_TEMP/sdk.tgz" --check-registry
-      - name: Publish the verified SDK with GitHub OIDC and provenance
-        if: steps.final.outputs.publish == 'true'
-        run: |
-          set -euo pipefail
-          npm --version
-          npm publish "$RUNNER_TEMP/sdk.tgz" --access public --provenance --ignore-scripts --registry=https://registry.npmjs.org/
+        with: {node-version: '24'}
+      - uses: actions/download-artifact@v4
+        with: {name: packages}
+      - run: |
+          sha256sum -c SHA256SUMS
+          npm publish ./*.tgz --access public --provenance --ignore-scripts --registry=https://registry.npmjs.org/

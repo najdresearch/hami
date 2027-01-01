@@ -1,0 +1,19 @@
+Hami Gate
+Copyright 2026 Najd Research
+
+Najd Research licenses the Gate and SDK code under Apache-2.0. See
+/app/LICENSE in the container.
+
+The installed najd-hami Python package contains these separate assets.
+
+- hami/model/multi.bin, the multilingual classifier weights, is licensed
+  under Creative Commons Attribution-ShareAlike 3.0 Unported (CC-BY-SA-3.0).
+  https://creativecommons.org/licenses/by-sa/3.0/
+  See hami/NOTICE.md for attribution and source information. Of the bundled
+  Hami artifacts, only this file uses CC-BY-SA-3.0.
+- Hami Sans (hami/HamiSans.woff2) is derived from Noto Sans Arabic,
+  copyright 2022 The Noto Project Authors. It retains the SIL Open Font
+  License 1.1 (OFL-1.1). See hami/OFL.txt.
+
+Keep the Python package notices, license files and attributions with
+redistributed artifacts. Third-party dependencies retain their own terms.

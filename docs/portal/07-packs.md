@@ -5,6 +5,10 @@ slug: packs
 ---
 Use optional filters in Python or JavaScript before handing text to a model or a messaging app. Your application decides when to run these checks and whether to send the result.
 
+## Combine protections
+
+See [Advanced configuration](/hami/configuration/) to combine privacy with secrets, profanity or a custom model.
+
 ## Choose a filter
 
 - **Secrets** blocks the entire message when a recognized credential pattern matches.

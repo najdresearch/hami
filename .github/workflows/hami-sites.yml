@@ -1,0 +1,51 @@
+name: Prepare public sites
+on:
+  workflow_call:
+    outputs:
+      website:
+        value: ${{ jobs.docs.outputs.website }}
+    secrets:
+      token: {required: true}
+permissions: {contents: read}
+jobs:
+  docs:
+    runs-on: ubuntu-24.04
+    outputs:
+      website: ${{ steps.site.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with:
+          repository: najdresearch/docs
+          token: ${{ secrets.token }}
+          path: builder
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: builder/package.json
+      - id: site
+        env:
+          GH_TOKEN: ${{ secrets.token }}
+        run: |
+          repo=najdresearch/najdresearch.com
+          sha=$(gh api "repos/$repo/commits/main" --jq .sha)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          gh api "repos/$repo/contents/src/components/launch/ModelQuickstart.astro?ref=$sha" --jq .content | base64 -d > "$RUNNER_TEMP/site"
+          grep -F 'pip install najd-hami' "$RUNNER_TEMP/site"
+          grep -F 'npm install @najdresearch/hami' "$RUNNER_TEMP/site"
+          for id in arena datasets evals; do
+            repo=$id
+            if [[ $id == arena ]]; then repo=najd-arena; fi
+            mkdir -p "sources/$id"
+            gh api "repos/najdresearch/$repo/tarball/main" | tar xz --strip-components=1 -C "sources/$id" --wildcards '*/docs/*'
+          done
+      - run: |
+          pnpm --dir builder install --frozen-lockfile --ignore-scripts
+          pnpm --dir builder test
+          node release/docs.mjs
+          tar czf docs.tgz -C build/worker .cloudflare
+      - uses: actions/upload-artifact@v4
+        with: {name: docs, path: docs.tgz}
