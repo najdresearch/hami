@@ -59,6 +59,43 @@ jobs:
   sites:
     if: inputs.target != 'chrome'
     uses: ./.github/workflows/hami-sites.yml
+  prepare-docs:
+    if: inputs.target != 'chrome' && github.ref == 'refs/heads/main'
+    environment: delivery
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with:
+          repository: najdresearch/docs
+          ref: main
+          token: ${{ secrets.DOCS_READ_TOKEN }}
+          path: builder
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: builder/package.json
+      - name: Fetch public guide inputs
+        run: |
+          for id in arena datasets evals; do
+            repo=$id
+            if [[ $id == arena ]]; then repo=najd-arena; fi
+            mkdir -p "sources/$id"
+            curl -fsSL --retry 3 "https://codeload.github.com/najdresearch/$repo/tar.gz/main" | tar xz --strip-components=1 -C "sources/$id" --wildcards '*/docs/*'
+          done
+      - run: |
+          if [[ ! -f sources/datasets/docs/project.json ]]; then
+            cp -R builder/guide-inputs/datasets/. sources/datasets/docs/
+          fi
+          pnpm --dir builder install --frozen-lockfile --ignore-scripts
+          pnpm --dir builder test
+          node release/docs.mjs
+          tar czf docs.tgz -C build/worker .cloudflare
+      - uses: actions/upload-artifact@v4
+        with: {name: docs, path: docs.tgz}
   verify-npm:
     if: inputs.target != 'chrome'
     environment: npm
@@ -126,7 +163,7 @@ jobs:
           done
           exit "$missing"
   approve:
-    needs: [build, images, sites, configuration, verify-python, verify-npm]
+    needs: [build, images, sites, prepare-docs, configuration, verify-python, verify-npm]
     if: inputs.target != 'chrome' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.confirm != '' && inputs.confirm == needs.build.outputs.version
     runs-on: ubuntu-24.04
     environment: release
