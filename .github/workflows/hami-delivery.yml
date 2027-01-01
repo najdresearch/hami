@@ -16,6 +16,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    environment: build-assets
     if: github.repository == 'najdresearch/hami' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/validation/hami-'))
     runs-on: ubuntu-24.04
     outputs:
@@ -68,8 +69,6 @@ jobs:
     uses: ./.github/workflows/hami-gate.yml
   sites:
     uses: ./.github/workflows/hami-sites.yml
-    secrets:
-      token: ${{ secrets.RELEASE_REPO_TOKEN }}
   verify-npm:
     environment: npm
     runs-on: ubuntu-24.04
@@ -117,11 +116,12 @@ jobs:
           print('PyPI accepted the workflow identity. Token discarded.')
           PYTHON
   configuration:
+    if: github.ref == 'refs/heads/main'
+    environment: delivery
     runs-on: ubuntu-24.04
     steps:
-      - name: Check CI inputs by name only
+      - name: Verify main-only delivery settings
         env:
-          HAMI_BROWSER_WASM_URL: ${{ secrets.HAMI_BROWSER_WASM_URL }}
           RELEASE_REPO_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -133,9 +133,10 @@ jobs:
           PUBLISHER_ID: ${{ secrets.PUBLISHER_ID }}
         run: |
           missing=0
-          for name in HAMI_BROWSER_WASM_URL RELEASE_REPO_TOKEN HF_TOKEN CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLIENT_ID CLIENT_SECRET REFRESH_TOKEN ITEM_ID PUBLISHER_ID; do
+          for name in RELEASE_REPO_TOKEN HF_TOKEN CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLIENT_ID CLIENT_SECRET REFRESH_TOKEN ITEM_ID PUBLISHER_ID; do
             if [[ -z "${!name}" ]]; then echo "::error::Missing $name"; missing=1; fi
           done
+          [[ "$ITEM_ID" =~ ^[a-p]{32}$ ]] || missing=1
           exit "$missing"
   approve:
     needs: [build, images, sites, configuration, verify-python, verify-npm]
@@ -146,21 +147,8 @@ jobs:
       - name: Check publishing configuration before registry writes
         env:
           V: ${{ needs.build.outputs.version }}
-          HUB: ${{ secrets.HF_TOKEN }}
-          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLIENT: ${{ secrets.CLIENT_ID }}
-          KEY: ${{ secrets.CLIENT_SECRET }}
-          REFRESH: ${{ secrets.REFRESH_TOKEN }}
-          ITEM: ${{ secrets.ITEM_ID }}
-          PUBLISHER: ${{ secrets.PUBLISHER_ID }}
-          REPO: ${{ secrets.RELEASE_REPO_TOKEN }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          for key in HUB CF ACCOUNT CLIENT KEY REFRESH ITEM PUBLISHER REPO; do
-            [[ -n "${!key}" ]] || { echo "Missing $key"; exit 1; }
-          done
-          [[ "$ITEM" =~ ^[a-p]{32}$ ]]
           test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "$GITHUB_SHA"
           for url in "https://pypi.org/pypi/najd-hami/$V/json" "https://registry.npmjs.org/@najdresearch%2fhami/$V"; do
             status=$(curl -sS --retry 3 --max-time 30 -o /dev/null -w '%{http_code}' "$url")
@@ -236,6 +224,7 @@ jobs:
     with:
       tag: v${{ needs.build.outputs.version }}
   chrome:
+    environment: delivery
     needs: public-check
     runs-on: ubuntu-24.04
     steps:
@@ -251,6 +240,7 @@ jobs:
           ITEM_ID: ${{ secrets.ITEM_ID }}
           PUBLISHER_ID: ${{ secrets.PUBLISHER_ID }}
   model-card:
+    environment: delivery
     needs: chrome
     runs-on: ubuntu-24.04
     steps:
@@ -261,6 +251,7 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
   docs:
+    environment: delivery
     needs: model-card
     runs-on: ubuntu-24.04
     steps:
@@ -275,6 +266,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - run: curl -fsSL --retry 5 https://docs.najdresearch.com/hami/configuration/ -o /dev/null
   website:
+    environment: delivery
     needs: [docs, sites]
     runs-on: ubuntu-24.04
     timeout-minutes: 30

@@ -71,10 +71,12 @@ bash release/gate-test.sh
 
 Protect main, require review for workflow changes and restrict the release and pypi environments to main. Configure trusted publishing for najdresearch/hami on PyPI (hami-delivery.yml, environment pypi) and npm (hami-delivery.yml, environment npm). Both validation jobs exchange a short-lived identity and discard the response without uploading a package. Allow GitHub Actions to write GHCR packages and GitHub releases. Enable both Linux runners.
 
-Use scoped Actions secrets available to the jobs that consume them. Do not store these in source.
+From the repository root run `python3 release/check-settings.py` with an authenticated administrator CLI to inspect the environment policies and required secret names. The check does not retrieve secret values. Use the main-only delivery environment for production credentials. Validation uses build-assets, which permits main and the reviewed validation branch. Update its branch rule and the npm environment rule when VERSION changes.
+
+- DOCS_READ_KEY is a read-only deploy key for najdresearch/docs in build-assets. Public source checks use the runner token.
 
 - HAMI_BROWSER_WASM_URL supplies the HTTPS browser binary checked against release/bundle.py.
-- RELEASE_REPO_TOKEN reads docs, evals, datasets, najd-arena and najdresearch.com and can dispatch and inspect the website deployment workflow.
+- RELEASE_REPO_TOKEN needs access only to najdresearch.com to read the main commit and dispatch and inspect the website workflow.
 - CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN, ITEM_ID and PUBLISHER_ID identify the existing Chrome Web Store listing and publisher.
 - HF_TOKEN permits writes to najdresearch/hami-pii. CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN deploy najdresearch-docs.
 
