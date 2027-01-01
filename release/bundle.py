@@ -57,6 +57,8 @@ def main():
         wasm = Path(local).read_bytes()
     else:
         url = os.environ['HAMI_BROWSER_WASM_URL']
+        if not url:
+            raise ValueError('Missing HAMI_BROWSER_WASM_URL for the Chrome build')
         if not url.startswith('https://'):
             raise ValueError('HTTPS required')
         with urlopen(url, timeout=90) as response:
