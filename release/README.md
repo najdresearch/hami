@@ -69,7 +69,7 @@ bash release/gate-test.sh
 
 ### Configure once
 
-Protect main, require review for workflow changes and restrict the release and pypi environments to main. Configure trusted publishing for najdresearch/hami on PyPI (hami-delivery.yml, environment pypi) and npm (hami-npm.yml called by hami-delivery.yml, no environment). Verify the caller identity with npm before the first release. Allow GitHub Actions to write GHCR packages and GitHub releases. Enable both Linux runners.
+Protect main, require review for workflow changes and restrict the release and pypi environments to main. Configure trusted publishing for najdresearch/hami on PyPI (hami-delivery.yml, environment pypi) and npm (hami-delivery.yml, environment npm). Both validation jobs exchange a short-lived identity and discard the response without uploading a package. Allow GitHub Actions to write GHCR packages and GitHub releases. Enable both Linux runners.
 
 Use scoped Actions secrets available to the jobs that consume them. Do not store these in source.
 
